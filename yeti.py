@@ -22,6 +22,12 @@ if os.environ.get("WAYLAND_DISPLAY") and "GDK_BACKEND" not in os.environ:
 import gi
 gi.require_version("Gtk", "3.0"); gi.require_version("Gdk", "3.0")
 from gi.repository import Gtk, Gdk, GLib, Pango
+try:  # PyGObject 3.52+: GLib.unix_signal_add is deprecated in favour of GLibUnix.signal_add
+    gi.require_version("GLibUnix", "2.0")
+    from gi.repository import GLibUnix
+    unix_signal_add = GLibUnix.signal_add
+except (ValueError, ImportError, AttributeError):
+    unix_signal_add = GLib.unix_signal_add
 import cairo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -432,8 +438,8 @@ class Yeti(Gtk.Window):
         GLib.timeout_add(1000, self.check_covered)
         GLib.timeout_add_seconds(self.conf["monitor"]["interval"], self.check_system)
         self.write_pid()
-        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, self.on_knock_signal)
-        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR2, lambda: (self.check_mode(), True)[1])
+        unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, self.on_knock_signal)
+        unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR2, lambda: (self.check_mode(), True)[1])
         GLib.timeout_add(1200, lambda: (self.start_exit(self.greet), False)[1])
 
     # -- geometry ------------------------------------------------------------------------------

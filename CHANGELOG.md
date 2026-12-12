@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Tested on **KDE Plasma (Wayland)** on Arch-based CachyOS: Bruce runs through XWayland as expected.
+- New `panels_restart` setting: the command behind *Restart panels* (for example `systemctl --user restart conky-hud.service`). The default is unchanged.
+- The README shows how to run the homelab fetcher from a systemd user timer when there's no Conky panel to run it.
+- Uses `GLibUnix.signal_add` on PyGObject 3.52+, which silences a deprecation warning; older versions keep using `GLib.unix_signal_add`.
+
 ## v0.1.0 (2026-12-12)
 
 First release.

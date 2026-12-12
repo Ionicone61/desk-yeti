@@ -40,6 +40,7 @@ Every Bruce has an alter ego. When the desktop switches to **ops mode**, Bruce w
 |---|---|---|
 | Linux, X11 (XFCE, MATE, Cinnamon, LXDE…) | Yes | XFCE only |
 | Linux, Wayland (GNOME, KDE, Pi OS labwc) | Runs via XWayland; staying below other windows depends on the compositor | No |
+| KDE Plasma (Wayland), e.g. CachyOS | Tested: draws, greets, roams, cave and knock work through XWayland | No |
 | Raspberry Pi OS (arm64) | Drawing and monitoring tested; desktop behaviour untested | No |
 | Windows, macOS | No: he relies on X11 window hints, `/proc` and Unix signals | No |
 

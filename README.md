@@ -69,9 +69,27 @@ python3 ~/.local/share/desk-yeti/yeti.py &
 ## Homelab monitoring (optional)
 `extras/homelab_fetch.py` reads Proxmox stats through a [Homepage](https://gethomepage.dev) dashboard's API proxy (so no Proxmox credentials live on the laptop), checks each Homepage service, and reads `tailscale status`. Set `HOMELAB_HOMEPAGE` and run it every ~15 seconds, for example from Conky's `${texeci 15 python3 .../homelab_fetch.py}`. It writes `$XDG_RUNTIME_DIR/conky-homelab.txt`, which Bruce reads.
 
+No Conky panel for it? A systemd user timer works too (`~/.config/systemd/user/`):
+```ini
+# desk-yeti-homelab.service
+[Service]
+Type=oneshot
+Environment=HOMELAB_HOMEPAGE=http://your-homepage:3000
+ExecStart=/usr/bin/python3 %h/.local/share/desk-yeti/homelab_fetch.py
+
+# desk-yeti-homelab.timer
+[Timer]
+OnBootSec=20
+OnUnitActiveSec=30
+[Install]
+WantedBy=timers.target
+```
+Copy `extras/homelab_fetch.py` to `~/.local/share/desk-yeti/`, then `systemctl --user enable --now desk-yeti-homelab.timer`.
+
 ## Configuration
 `~/.config/desk-yeti/config.json` (right-click → *Edit settings*):
 - `name`, `homepage_url`, `claude_model`, `about` (a sentence about your machine or lab, given to Ask)
+- `panels_restart`: the shell command behind *Restart panels* (default: restart Conky with `~/.config/conky/left.conf` and `right.conf`)
 - `roam`, `roam_left` / `roam_right` (the screen x range he walks in; default: the whole width), `cave_x`, `cave_after_min`, `walk_speed`
 - `fps`, `idle_fps`, `sleep_after_min`, `scale`
 - `monitor` thresholds: `cpu_pct`, `mem_pct`, `temp_warn`, `battery_warn`, `disk_pct`, `realert_min`, …

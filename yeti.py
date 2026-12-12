@@ -47,6 +47,7 @@ DEFAULTS = {
     "claude_model": "sonnet",
     "about": "",                    # a sentence about this machine / your homelab, given to Ask
     "homepage_url": "",          # your Homepage/dashboard URL (Homelab button)
+    "panels_restart": "",        # shell command for "Restart panels" (empty = restart conky left/right.conf)
     "monitor": {
         "interval": 5, "cpu_pct": 90, "cpu_samples": 6, "mem_pct": 90, "mem_crit_pct": 97,
         "temp_warn": 85, "temp_crit": 95, "battery_warn": 15, "battery_crit": 7,
@@ -1187,7 +1188,8 @@ class Yeti(Gtk.Window):
 
     def restart_conky(self):
         self.bubble.close_bubble()
-        spawn("sh", "-c", "pkill -x conky; sleep 1; conky -d -c ~/.config/conky/left.conf; conky -d -c ~/.config/conky/right.conf")
+        spawn("sh", "-c", self.conf.get("panels_restart") or
+              "pkill -x conky; sleep 1; conky -d -c ~/.config/conky/left.conf; conky -d -c ~/.config/conky/right.conf")
 
     def raise_to_front(self):
         self.raised = True

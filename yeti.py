@@ -430,9 +430,17 @@ class Bubble(Gtk.Window):
     def present_bubble(self, kind, level=None, autohide=None, focus=False):
         self.kind, self.level = kind, level
         self.app.stop_walk()
+        if self.hide_timer:                    # an earlier bubble's auto-hide mustn't close this one
+            GLib.source_remove(self.hide_timer); self.hide_timer = None
         self.box.show_all()
         self.resize(1, 1)
+        if focus and self.get_visible() and not self.get_accept_focus():
+            # KWin (and other WMs) won't activate a window that was mapped as "no keyboard" and
+            # switched to accept focus later, so the Ask box showed up but never got the keys.
+            # Remap it as a window that accepts focus from the start: that's the normal path.
+            self.hide()
         self.set_accept_focus(focus)
+        self.set_focus_on_map(focus)
         self.show_all()
         self.place()
         if focus:

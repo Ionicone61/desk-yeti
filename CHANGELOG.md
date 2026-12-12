@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## v0.3.0: Your alter ego, your way
 
 - **Choose what the alter ego does.** A new `alter_ego` setting picks his role in ops mode (`security`, `devops`, `sysadmin`, `research`, `focus`, or `custom` with your own description), and lets you rename him and change his ops-mode greeting. Security watchdog stays the default.
-- **Fix: Ask box didn't take typing on KDE Plasma.** The bubble now asks for focus with the click's timestamp, which KWin's focus-stealing prevention requires.
+- **Fix: Ask box didn't take typing on KDE Plasma.** Opening Ask from the menu bubble turned a window that was shown as "no keyboard" into a typing window in place, and KWin never gave it the keyboard. The bubble is now shown again as a typing window, with the click's timestamp. XFCE was not affected.
+- **Fix:** an earlier bubble's auto-hide timer could close a newer bubble.
 
 ## v0.2.0 (2026-12-12)
 

@@ -35,6 +35,14 @@ Every Bruce has an alter ego. When the desktop switches to **ops mode**, Bruce w
 - Optional: `claude` (Claude Code CLI, logged in) for Ask; `tailscale`.
 - The menu finds your desktop's own apps (XFCE, GNOME, KDE, LXDE/LXQt, Pi OS).
 
+### Platform support
+| Platform | Bruce | desk-mode |
+|---|---|---|
+| Linux, X11 (XFCE, MATE, Cinnamon, LXDE…) | Yes | XFCE only |
+| Linux, Wayland (GNOME, KDE, Pi OS labwc) | Runs via XWayland; staying below other windows depends on the compositor | No |
+| Raspberry Pi OS (arm64) | Drawing and monitoring tested; desktop behaviour untested | No |
+| Windows, macOS | No: he relies on X11 window hints, `/proc` and Unix signals | No |
+
 ## Install
 ```sh
 ./install.sh          # Bruce

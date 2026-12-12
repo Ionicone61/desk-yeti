@@ -1,6 +1,6 @@
 """The dark desk yeti, drawn with Cairo.
 
-Geometry is ported 1:1 from ICE BOX's frosty.js (viewBox 0 0 120 132) so he is
+Geometry is ported 1:1 from ICE BOX's hugo.js (viewBox 0 0 120 132) so he is
 recognisably Frosty's sibling; only the palette is dark/HUD and a few extra moods
 and animation hooks are added.
 
@@ -72,7 +72,7 @@ def _q(cr, x0, y0, qx, qy, ex, ey):
 
 
 def shag(cr, cx, cy, rx, ry, n, amp, rot=0.0):
-    """Fluffy scalloped outline, same maths as frosty.js shag()."""
+    """Fluffy scalloped outline, same maths as hugo.js shag()."""
     step = math.pi * 2 / n
 
     def P(a, k):

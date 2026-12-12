@@ -1,0 +1,24 @@
+{
+  "name": "Bruce",
+  "roam": true,
+  "roam_left": 300,
+  "roam_right": null,
+  "cave_x": null,
+  "cave_after_min": 20,
+  "walk_speed": 38,
+  "homepage_url": "http://homepage.lan:3000",
+  "claude_model": "sonnet",
+  "sleep_after_min": 10,
+  "scale": 1.0,
+  "monitor": {
+    "cpu_pct": 90,
+    "mem_pct": 90,
+    "temp_warn": 85,
+    "battery_warn": 15,
+    "disk_pct": 90,
+    "watch_homelab": true,
+    "realert_min": 30
+  },
+  "about": "",
+  "idle_fps": 6
+}

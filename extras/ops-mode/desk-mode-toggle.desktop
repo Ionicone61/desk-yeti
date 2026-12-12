@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ops mode
+Comment=Switch between the everyday look (Bruce) and ops mode (Dark Night)
+Exec=$HOME/.local/bin/desk-mode toggle
+Icon=dark-night-ops
+Terminal=false
+Categories=Utility;
+StartupNotify=false

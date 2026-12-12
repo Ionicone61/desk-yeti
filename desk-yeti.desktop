@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Bruce (desk yeti)
+Comment=Bruce, the dark desk yeti: assistant, system monitor and pet
+Exec=sh -c "sleep 6; exec /usr/bin/python3 $HOME/.local/share/desk-yeti/yeti.py"
+X-GNOME-Autostart-enabled=true
+Hidden=false

@@ -1,0 +1,76 @@
+# Bruce, the desk yeti (and Dark Night)
+
+A dark, desktop-dwelling sibling of **Hugo**, the yeti from [ICE BOX](https://github.com/Ionicone61/ice-box). Bruce lives on your Linux desktop, keeps an eye on the machine and your homelab, and only speaks up when something needs you. Think late-90s Office Assistant, minus the interruptions.
+
+Every Bruce has an alter ego. When the desktop switches to **ops mode**, Bruce walks into his cave and **Dark Night** comes out: a raven-feathered watchdog with an owl-faced winged helm and a war hammer, in a muted military red.
+
+![Everyday mode with Bruce, ops mode with Dark Night](docs/ops-mode.png)
+
+![Bruce's moods](docs/moods.png)
+![Dark Night's moods](docs/dark-night-moods.png)
+
+## What he does
+- **Lives on the desktop**, above the wallpaper and below your windows. He breathes, blinks, follows your mouse with his eyes and falls asleep when you're away.
+- **Roams** a strip of the floor (configurable) doing small random things: a stroll, a look around, a wave, a hop, a stretch.
+- **Has a cave.** After 20 minutes without being used he walks to his cave, the door opens, he steps inside, and the door closes and fades away. While he's inside he uses no CPU at all.
+- **Knock to wake him**: a taskbar button (or `yeti.py --knock`) brings the door back, and out he comes. Alerts bring him out too.
+- **Click him** for a menu: Ask, Terminal, Files, Task manager, System check, Homelab dashboard, Tailscale, Screenshot, Lock screen, Settings.
+- **Double-click** to pet him. **Drag** him anywhere. **Right-click** for: go to the cave, suit up / stand down, roaming on/off, snooze alerts, settings, quit.
+- **Watches the system**: CPU, RAM, temperature, battery, disk and network. A problem has to last before he says anything.
+- **Watches the homelab** (optional): Proxmox guests, Homepage services and Tailscale, using the file written by `extras/homelab_fetch.py`.
+- **Alerts**: he hops in front of your windows, glows amber or red, and offers the right fix button. He tells you when it's sorted, too.
+- **Task manager**: a small dark process list with End task and Force kill (with confirmation).
+- **Ask Bruce / Ask Dark Night**: type into the chat bubble. Answers come from [Claude Code](https://claude.com/claude-code) in headless mode, with web search allowed and no shell or file tools. Dark Night answers as a terse, defensive-security study partner.
+- **Lightweight**: about 5% of one core on a Celeron while he's out (6 fps while he stands, 15 while he moves), 0% in the cave.
+- **No voice**, in or out, on purpose.
+
+![Bruce going into his cave](docs/cave.png)
+
+![An alert](docs/alert.png) ![Ask Bruce (example conversation)](docs/ask.png) ![Dark Night on watch](docs/dark-night.png)
+
+## Requirements
+- Linux with a compositing desktop. Tested on Linux Mint 22 XFCE (x86_64), with drawing and monitoring also tested on a Raspberry Pi 4 running Raspberry Pi OS (arm64).
+- Python 3 with PyGObject (GTK 3) and pycairo: `install.sh` installs them with apt if they're missing.
+- **X11 is best.** On Wayland (e.g. Pi OS with labwc) he runs through XWayland automatically; whether he stays below other windows depends on the compositor.
+- Optional: `claude` (Claude Code CLI, logged in) for Ask; `tailscale`.
+- The menu finds your desktop's own apps (XFCE, GNOME, KDE, LXDE/LXQt, Pi OS).
+
+## Install
+```sh
+./install.sh          # Bruce
+./install.sh --ops    # Bruce + desk-mode (ops mode switch, XFCE)
+python3 ~/.local/share/desk-yeti/yeti.py &
+```
+`install.sh` copies the app to `~/.local/share/desk-yeti`, creates `~/.config/desk-yeti/config.json` from `config.example.json`, adds a login autostart entry, and installs the **Knock for Bruce** launcher (and **Ops mode** with `--ops`). Add those launchers to your panel to get the taskbar buttons.
+
+## Ops mode
+`desk-mode ops | normal | toggle | status` switches the whole desktop: GTK, icon and window-border themes, wallpaper, terminal colours and a Kali-style two-line prompt. Bruce hands over to Dark Night through the cave door. Your everyday look is saved the first time and restored exactly on `desk-mode normal`.
+
+- The mode lives in `~/.config/desk-mode/mode`. Without desk-mode installed, right-click → *Suit up* switches just the yeti.
+- Ops colours come from `~/.config/desk-mode/ops.conf`.
+- To make red versions of your own theme and wallpaper:
+  ```sh
+  python3 ~/.local/share/desk-mode/recolor.py ~/.themes/MyTheme ~/.themes/MyTheme-Ops MyTheme MyTheme-Ops
+  python3 -c "import sys; sys.path.insert(0, '$HOME/.local/share/desk-mode'); import recolor; recolor.recolor_image('wall.jpg', 'wall-ops.jpg', darken=0.92)"
+  ```
+  `recolor.py` needs numpy and Pillow (`sudo apt install python3-numpy python3-pil`).
+- desk-mode drives XFCE through `xfconf-query`. Other desktops can still use the mode file and the yeti switch.
+
+## Homelab monitoring (optional)
+`extras/homelab_fetch.py` reads Proxmox stats through a [Homepage](https://gethomepage.dev) dashboard's API proxy (so no Proxmox credentials live on the laptop), checks each Homepage service, and reads `tailscale status`. Set `HOMELAB_HOMEPAGE` and run it every ~15 seconds, for example from Conky's `${texeci 15 python3 .../homelab_fetch.py}`. It writes `$XDG_RUNTIME_DIR/conky-homelab.txt`, which Bruce reads.
+
+## Configuration
+`~/.config/desk-yeti/config.json` (right-click → *Edit settings*):
+- `name`, `homepage_url`, `claude_model`, `about` (a sentence about your machine or lab, given to Ask)
+- `roam`, `roam_left` / `roam_right` (the screen x range he walks in; default: the whole width), `cave_x`, `cave_after_min`, `walk_speed`
+- `fps`, `idle_fps`, `sleep_after_min`, `scale`
+- `monitor` thresholds: `cpu_pct`, `mem_pct`, `temp_warn`, `battery_warn`, `disk_pct`, `realert_min`, …
+
+## How he's drawn
+Pure Cairo vector drawing in `art.py`, ported shape-for-shape from Hugo's SVG in ICE BOX and recoloured into a dark HUD palette. `art.set_suit("dark")` swaps in Dark Night's costume. The parts that never change shape are rendered once and reused, which keeps each frame cheap.
+
+## Credits
+- Hugo and ICE BOX: [Ionicone61/ice-box](https://github.com/Ionicone61/ice-box)
+- The Clippy-style helper idea: **TalkingSasquach** and [SquachWatch-CYD](https://github.com/skizzophrenic/SquachWatch-CYD)
+
+MIT licensed.

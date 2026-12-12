@@ -1,0 +1,100 @@
+#!/bin/bash
+# desk-mode: switch this desktop between the everyday cyan HUD look and "ops mode"
+# (dark, muted military red, Kali-style prompt, Dark Night on watch instead of Bruce).
+#
+#   desk-mode ops | normal | toggle | status
+#
+# The everyday look is saved the first time you go into ops mode, and restored exactly on
+# `desk-mode normal`. Ops settings: ~/.config/desk-mode/ops.conf (created on first run).
+set -u
+CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/desk-mode"
+MODE_FILE="$CONF_DIR/mode"
+SAVED="$CONF_DIR/normal.saved"
+OPS_CONF="$CONF_DIR/ops.conf"
+mkdir -p "$CONF_DIR"
+
+if [ ! -f "$OPS_CONF" ]; then
+cat > "$OPS_CONF" <<'EOF'
+# ops mode look (sourced by desk-mode)
+# Make red versions of your own themes and wallpaper with recolor.py (see README), then name them here.
+GTK_THEME=Adwaita-dark
+ICON_THEME=Papirus-Dark
+WM_THEME=Default
+WALLPAPER="$HOME/Pictures/ops/wallpaper-ops.jpg"
+TERM_BG="#0b0708"
+TERM_FG="#e0d2d2"
+TERM_CURSOR="#d13c44"
+TERM_PALETTE="#140c0d;#d13c44;#7fa65a;#d9a441;#8f6a78;#b0506a;#c46a6f;#e0d2d2;#3a2a2c;#e2575e;#9cc278;#e8bd5e;#b08896;#cf6f88;#df8c90;#ffffff"
+EOF
+fi
+# shellcheck source=/dev/null
+. "$OPS_CONF"
+
+current() { [ "$(cat "$MODE_FILE" 2>/dev/null)" = ops ] && echo ops || echo normal; }
+q() { xfconf-query -c "$1" -p "$2" 2>/dev/null; }
+set_q() { xfconf-query -c "$1" -p "$2" -s "$3" 2>/dev/null; }
+wall_props() { xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/last-image$'; }
+
+save_normal() {
+  {
+    printf 'GTK_THEME=%q\nICON_THEME=%q\nWM_THEME=%q\n' "$(q xsettings /Net/ThemeName)" \
+      "$(q xsettings /Net/IconThemeName)" "$(q xfwm4 /general/theme)"
+    printf 'TERM_BG=%q\nTERM_FG=%q\nTERM_CURSOR=%q\nTERM_CURSOR_DEFAULT=%q\nTERM_PALETTE=%q\n' \
+      "$(q xfce4-terminal /color-background)" "$(q xfce4-terminal /color-foreground)" \
+      "$(q xfce4-terminal /color-cursor)" "$(q xfce4-terminal /color-cursor-use-default)" \
+      "$(q xfce4-terminal /color-palette)"
+    for p in $(wall_props); do printf 'WALL %s %s\n' "$p" "$(q xfce4-desktop "$p")"; done
+  } > "$SAVED"
+}
+
+apply_look() {   # GTK ICON WM BG FG CURSOR CURSOR_DEFAULT PALETTE
+  set_q xsettings /Net/ThemeName "$1"
+  set_q xsettings /Net/IconThemeName "$2"
+  set_q xfwm4 /general/theme "$3"
+  set_q xfce4-terminal /color-background "$4"
+  set_q xfce4-terminal /color-foreground "$5"
+  if [ -n "$6" ]; then set_q xfce4-terminal /color-cursor "$6"; fi
+  set_q xfce4-terminal /color-cursor-use-default "$7"
+  set_q xfce4-terminal /color-palette "$8"
+}
+
+signal_yeti() {
+  local pid; pid=$(cat "${XDG_RUNTIME_DIR:-/tmp}/desk-yeti.pid" 2>/dev/null) || return 0
+  grep -q yeti.py "/proc/$pid/cmdline" 2>/dev/null && kill -USR2 "$pid"
+}
+
+to_ops() {
+  [ "$(current)" = ops ] && { echo "already in ops mode"; return; }
+  save_normal
+  apply_look "$GTK_THEME" "$ICON_THEME" "$WM_THEME" "$TERM_BG" "$TERM_FG" "$TERM_CURSOR" false "$TERM_PALETTE"
+  if [ -f "$WALLPAPER" ]; then
+    for p in $(wall_props); do set_q xfce4-desktop "$p" "$WALLPAPER"; done
+  fi
+  echo ops > "$MODE_FILE"
+  signal_yeti
+  notify-send -i security-high "Ops mode" "Dark Night is on watch." 2>/dev/null || true
+  echo "ops mode on"
+}
+
+to_normal() {
+  [ "$(current)" = normal ] && { echo "already in normal mode"; return; }
+  if [ -f "$SAVED" ]; then
+    local GTK_THEME ICON_THEME WM_THEME TERM_BG TERM_FG TERM_CURSOR TERM_CURSOR_DEFAULT TERM_PALETTE
+    eval "$(grep -v '^WALL ' "$SAVED")"
+    apply_look "$GTK_THEME" "$ICON_THEME" "$WM_THEME" "$TERM_BG" "$TERM_FG" "$TERM_CURSOR" \
+      "${TERM_CURSOR_DEFAULT:-true}" "$TERM_PALETTE"
+    grep '^WALL ' "$SAVED" | while read -r _ p img; do set_q xfce4-desktop "$p" "$img"; done
+  fi
+  echo normal > "$MODE_FILE"
+  signal_yeti
+  notify-send -i security-low "Normal mode" "Bruce is back." 2>/dev/null || true
+  echo "normal mode on"
+}
+
+case "${1:-status}" in
+  ops) to_ops ;;
+  normal) to_normal ;;
+  toggle) if [ "$(current)" = ops ]; then to_normal; else to_ops; fi ;;
+  status) current ;;
+  *) echo "usage: desk-mode ops|normal|toggle|status" >&2; exit 2 ;;
+esac

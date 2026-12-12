@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Knock for Bruce
+Comment=Knock on Bruce's cave door to call him out
+Exec=/usr/bin/python3 $HOME/.local/share/desk-yeti/yeti.py --knock
+Icon=bruce-cave-door
+Terminal=false
+Categories=Utility;
+StartupNotify=false

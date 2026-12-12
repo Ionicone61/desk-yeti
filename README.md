@@ -116,6 +116,24 @@ Copy `extras/homelab_fetch.py` to `~/.local/share/desk-yeti/`, then `systemctl -
 - `fps`, `idle_fps`, `sleep_after_min`, `scale`
 - `monitor` thresholds: `cpu_pct`, `mem_pct`, `temp_warn`, `battery_warn`, `disk_pct`, `realert_min`, …
 
+## Troubleshooting
+
+### I can't type in the Ask box (KDE Plasma)
+**Symptom:** you click Bruce, click **Ask Bruce…**, the chat bubble opens, but nothing you type shows up. The keyboard works everywhere else. On XFCE it works fine.
+
+**Fix:** update to **v0.3.0 or newer**:
+```sh
+cd desk-yeti && git pull && ./install.sh     # add --ops if you use ops mode
+pkill -f desk-yeti/yeti.py; ~/.local/share/desk-yeti/yeti.py &
+```
+
+**Why it happened:** Bruce's speech bubbles are normally "look, don't type" windows, so they never steal the keyboard from what you're working on. Ask reused the menu bubble that was already on screen and switched it to "accepts typing" in place. KWin (KDE's window manager) only decides which windows may take the keyboard when a window is first shown, so it kept treating the bubble as "no keyboard". XFCE re-checks, which is why it only happened on KDE. Since v0.3.0 the bubble is briefly hidden and shown again as a typing window, so KWin gives it the keyboard.
+
+**Still stuck?** Check these:
+- Is the bubble really active? Click once inside the text box. If typing works after that, it's a focus problem: [open an issue](https://github.com/Ionicone61/desk-yeti/issues) with your desktop and version (`plasmashell --version`).
+- Check that no input method is eating keys: `echo $GTK_IM_MODULE $XMODIFIERS`. If fcitx or ibus is set and not running, unset it.
+- Bruce runs through XWayland on Wayland. Typing into other X11 apps (for example `xterm`) should work too.
+
 ## How he's drawn
 Pure Cairo vector drawing in `art.py`, ported shape-for-shape from Hugo's SVG in ICE BOX and recoloured into a dark HUD palette. `art.set_suit("dark")` swaps in Dark Night's costume. The parts that never change shape are rendered once and reused, which keeps each frame cheap.
 

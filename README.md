@@ -43,6 +43,8 @@ Every Bruce has an alter ego. When the desktop switches to **ops mode**, Bruce w
 | Raspberry Pi OS (arm64) | Drawing and monitoring tested; desktop behaviour untested | No |
 | Windows, macOS | No: he relies on X11 window hints, `/proc` and Unix signals | No |
 
+> **Help wanted: Bruce for Windows.** Lots of homelabs are run from a Windows PC, and Bruce would like to live there too. If you'd like to help port him, or build a Windows version of your own, you're very welcome: see [A Windows version](#a-windows-version-help-wanted) below.
+
 ## Install
 ```sh
 ./install.sh          # Bruce
@@ -76,6 +78,33 @@ python3 ~/.local/share/desk-yeti/yeti.py &
 
 ## How he's drawn
 Pure Cairo vector drawing in `art.py`, ported shape-for-shape from Hugo's SVG in ICE BOX and recoloured into a dark HUD palette. `art.set_suit("dark")` swaps in Dark Night's costume. The parts that never change shape are rendered once and reused, which keeps each frame cheap.
+
+## A Windows version (help wanted)
+Bruce is Linux-only today, but most of him isn't tied to Linux. A port mainly means replacing one thin layer. Issues, ideas, forks and pull requests are all welcome, even a partial start.
+
+**Reusable as-is**
+- `art.py`: every drawing, both suits and the cave door. It's plain Cairo, and pycairo runs on Windows.
+- The behaviour in `yeti.py`: moods, roaming, the cave timeline, alert hysteresis, and Ask (Claude Code runs on Windows).
+
+**Needs a Windows version**
+
+| Linux piece | What it does | Windows idea |
+|---|---|---|
+| GTK window hints, input shape, keep-below | A see-through window that sits just above the wallpaper and clicks through outside his body | A layered window (`WS_EX_LAYERED`, `UpdateLayeredWindow`), or Qt/PySide6 with a frameless translucent window. It could stay on top instead of below |
+| `monitor.py` reading `/proc` and `/sys` | CPU, RAM, temperature, battery, disk, network | [`psutil`](https://github.com/giampaolo/psutil) covers almost all of it |
+| `tasks.py` sending SIGTERM/SIGKILL | Task manager | `psutil.Process.terminate()` / `kill()` |
+| SIGUSR1 / SIGUSR2 + pid file | Knock and mode-switch signals from the taskbar | A named pipe or a localhost socket |
+| `cmd_for()` app launchers | Terminal, files, lock, settings… | `wt`/`powershell`, `explorer`, `rundll32 user32.dll,LockWorkStation`, `ms-settings:` |
+| `.desktop` autostart and launchers | Start at login; knock button | A Startup-folder shortcut; a pinned taskbar shortcut running `yeti.py --knock` |
+| `desk-mode` (xfconf) | Ops-mode desktop switch | A PowerShell script: dark/light mode and accent colour in the registry, wallpaper via `SystemParametersInfo`, Windows Terminal colour scheme |
+
+**A suggested path**
+1. Get `art.py` drawing into a transparent always-on-top window.
+2. Swap `monitor.py` to psutil.
+3. Add the knock signal over a socket.
+4. Add the rest.
+
+Keep the Linux version working: put Windows code behind `if os.name == "nt"` or in a separate `platform_win.py`.
 
 ## Credits
 - Hugo and ICE BOX: [Ionicone61/ice-box](https://github.com/Ionicone61/ice-box)

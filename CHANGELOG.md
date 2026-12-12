@@ -9,4 +9,4 @@ First release.
 - **Dark Night**, his ops-mode alter ego: raven suit, owl-faced winged helm, war hammer, muted military red.
 - **desk-mode** (`extras/ops-mode/`): switches an XFCE desktop between the everyday look and ops mode (themes, wallpaper, terminal colours, Kali-style prompt), with `recolor.py` to make red versions of any theme or wallpaper.
 - Lightweight: about 5% of one core on a Celeron while he's out, 0% in the cave or when a window covers him.
-- Linux only. Tested on Linux Mint 22 XFCE (x86_64); drawing and monitoring also tested on a Raspberry Pi 4 (arm64).
+- Linux only (a Windows version is **help wanted**: see the README). Tested on Linux Mint 22 XFCE (x86_64); drawing and monitoring also tested on a Raspberry Pi 4 (arm64).

@@ -26,10 +26,11 @@ fi
 
 # --- the app ----------------------------------------------------------------------------------
 mkdir -p "$DEST" "$HOME/.config/desk-yeti" "$HOME/.config/autostart" "$HOME/.local/share/applications" "$ICONS"
-cp art.py monitor.py tasks.py yeti.py "$DEST/"
+cp art.py monitor.py settings.py tasks.py yeti.py "$DEST/"
 [ -f "$HOME/.config/desk-yeti/config.json" ] || cp config.example.json "$HOME/.config/desk-yeti/config.json"
 sed "s|\$HOME|$HOME|g" desk-yeti.desktop > "$HOME/.config/autostart/desk-yeti.desktop"
 sed "s|\$HOME|$HOME|g" bruce-knock.desktop > "$HOME/.local/share/applications/bruce-knock.desktop"
+sed "s|\$HOME|$HOME|g" bruce-settings.desktop > "$HOME/.local/share/applications/bruce-settings.desktop"
 cp assets/bruce-cave-door.svg assets/dark-night-ops.svg "$ICONS/"
 
 # --- optional: ops mode -----------------------------------------------------------------------
@@ -38,6 +39,8 @@ if [ "${1:-}" = "--ops" ]; then
   cp extras/ops-mode/desk-mode "$HOME/.local/bin/"; chmod +x "$HOME/.local/bin/desk-mode"
   cp extras/ops-mode/prompt.sh extras/ops-mode/prompt.fish "$HOME/.config/desk-mode/"
   cp extras/ops-mode/recolor.py extras/ops-mode/desk_mode_kde.py "$HOME/.local/share/desk-mode/"
+  mkdir -p "$HOME/.local/share/desk-mode/examples"
+  cp extras/ops-mode/examples/*.conf "$HOME/.local/share/desk-mode/examples/"
   case "${XDG_CURRENT_DESKTOP:-}" in
     *KDE*) command -v qdbus6 >/dev/null || command -v qdbus >/dev/null \
              || echo "desk-mode on KDE needs qdbus (Arch: qt6-tools; Debian/Ubuntu: qdbus-qt6)."
@@ -58,3 +61,8 @@ gtk-update-icon-cache -q -t "$HOME/.local/share/icons/hicolor" 2>/dev/null || tr
 
 echo "Installed. Start now with:  python3 $DEST/yeti.py &"
 echo "Add 'Knock for Bruce' (and 'Ops mode') to your panel for the taskbar buttons."
+echo "Change anything from his right-click menu → Settings… (or the 'Bruce settings' app)."
+if ! command -v claude >/dev/null && ! command -v ollama >/dev/null; then
+  echo "Ask Bruce needs a brain. Free and local: install Ollama (https://ollama.com), then"
+  echo "  ollama pull llama3.2:3b      (older computers: llama3.2:1b)"
+fi

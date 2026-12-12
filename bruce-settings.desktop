@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Bruce settings
+Comment=Change your desk yeti: name, Ask source, alter ego, ops look
+Exec=/usr/bin/python3 $HOME/.local/share/desk-yeti/yeti.py --settings
+Icon=preferences-desktop
+Terminal=false
+Categories=Utility;
+StartupNotify=false

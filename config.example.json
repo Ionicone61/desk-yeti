@@ -9,12 +9,20 @@
   "homepage_url": "http://homepage.lan:3000",
   "alter_ego": {
     "name": "Dark Night",
-    "role": "security",
+    "role": "learn",
     "persona": "",
     "greeting": ""
   },
   "ops_accent": "",
   "panels_restart": "",
+  "ask": {
+    "backend": "auto",
+    "ollama_url": "http://127.0.0.1:11434",
+    "ollama_model": "llama3.2:3b",
+    "openai_url": "http://127.0.0.1:8080/v1",
+    "openai_model": "",
+    "openai_key": ""
+  },
   "claude_model": "sonnet",
   "sleep_after_min": 10,
   "scale": 1.0,

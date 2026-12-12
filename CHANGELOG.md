@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.4.0 (2026-12-12)
+
+- **Settings window.** Right-click → *Settings…* (or the new **Bruce settings** launcher, or `yeti.py --settings`) sets everything without editing JSON: name, size, roaming, the Ask source with a **Test** button, the alter ego's job, name, greeting and colour, and the desktop's ops look.
+- **Ask Bruce for free.** Ask can now use a free AI that runs on your own computer: [Ollama](https://ollama.com), or any OpenAI-compatible local server (llama.cpp, LM Studio, LocalAI, Jan). The `auto` default uses Claude Code if it's installed, otherwise Ollama if it's running, otherwise it explains how to set one up. Claude Code works exactly as before.
+- **Ops mode is for learning by default.** A new `learn` role, a patient Linux coach, is the default alter ego job.
+- **Example ops looks.** `learning` (amber), `opsec` (red), and `devops-hud` (green, the author's own setup) are installed to `~/.local/share/desk-mode/examples/` and can be picked in Settings.
+- **Fix:** an example ops look without a terminal palette no longer blanks the XFCE terminal palette.
+- README: Ask setup guide, example setups, troubleshooting for Ask, and a roadmap. Ideas welcome in Discussions.
+
 ## v0.3.0 (2026-12-12)
 
 - **Choose what the alter ego does.** A new `alter_ego` setting picks his role in ops mode (`security`, `devops`, `sysadmin`, `research`, `focus`, or `custom` with your own description), and lets you rename him and change his ops-mode greeting. Security watchdog stays the default.

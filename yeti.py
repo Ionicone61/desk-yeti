@@ -15,7 +15,7 @@
   shell/file tools)
 No voice in or out, on purpose.
 """
-import json, math, os, random, re, shutil, signal, socket, subprocess, sys, threading, time
+import json, math, os, random, re, shutil, signal, socket, subprocess, sys, threading, time, urllib.error, urllib.request
 # Wayland desktops (e.g. Raspberry Pi OS with labwc): run through XWayland, where a window may
 # place itself and stay below others. Set GDK_BACKEND yourself to override.
 if os.environ.get("WAYLAND_DISPLAY") and "GDK_BACKEND" not in os.environ:
@@ -52,11 +52,20 @@ DEFAULTS = {
     "idle_fps": 6,                # while just standing and breathing
     "sleep_after_min": 10,
     "claude_model": "sonnet",
+    "ask": {
+        "backend": "auto",           # auto | claude | ollama | openai | off
+                                     # auto: Claude Code if installed, else a local Ollama, else setup tips
+        "ollama_url": "http://127.0.0.1:11434",
+        "ollama_model": "llama3.2:3b",
+        "openai_url": "http://127.0.0.1:8080/v1",   # any OpenAI-compatible server: llama.cpp, LM Studio,
+        "openai_model": "",                          # LocalAI, Jan... (local = free, private)
+        "openai_key": "",
+    },
     "about": "",                    # a sentence about this machine / your homelab, given to Ask
     "homepage_url": "",          # your Homepage/dashboard URL (Homelab button)
     "alter_ego": {
         "name": "Dark Night",
-        "role": "security",          # security | devops | sysadmin | research | focus | custom
+        "role": "learn",             # learn | security | devops | sysadmin | research | focus | custom
         "persona": "",               # your own words: what he does and how he talks (role "custom",
                                      # or added on top of a preset role)
         "greeting": "",              # what he says when ops mode starts (empty = the role's own)
@@ -164,6 +173,14 @@ def ops_swap():
 
 # What the alter ego does in ops mode: pick a role in the config, or write your own ("custom").
 ALTER_ROLES = {
+    "learn": dict(
+        short="a patient Linux coach",
+        job="the user's patient Linux coach for focused study sessions: encouraging, clear, never "
+            "condescending. Explain commands and ideas in plain words, show the exact command and what each "
+            "part does, suggest one small hands-on exercise at a time, and point out how to undo things. "
+            "Prefer safe, read-only commands first and warn before anything that deletes or changes the "
+            "system. For security topics, stick to defensive learning on the user's own machine or lab.",
+        greet="Study session on. Ask me anything about Linux: no question is too small."),
     "security": dict(
         short="a cybersecurity watchdog",
         job="the user's cybersecurity watchdog and study partner: calm, terse, a little dry, like a "
@@ -206,7 +223,7 @@ def alter_ego(conf):
     a = dict(DEFAULTS["alter_ego"])
     if isinstance(conf.get("alter_ego"), dict):
         a.update(conf["alter_ego"])
-    role = ALTER_ROLES.get(a.get("role") or "security")
+    role = ALTER_ROLES.get(a.get("role") or "learn")
     own = (a.get("persona") or "").strip()
     if role is None:                                    # "custom" (or an unknown name)
         role = dict(short="the user's ops-mode alter ego",
@@ -238,6 +255,54 @@ def write_mode(mode):
     os.makedirs(os.path.dirname(MODE_PATH), exist_ok=True)
     with open(MODE_PATH, "w") as f:
         f.write(mode + "\n")
+
+
+def ask_conf(conf):
+    a = dict(DEFAULTS["ask"])
+    if isinstance(conf.get("ask"), dict):
+        a.update(conf["ask"])
+    return a
+
+
+def claude_path():
+    c = shutil.which("claude") or os.path.expanduser("~/.local/bin/claude")
+    return c if os.access(c, os.X_OK) else None
+
+
+def http_json(url, payload=None, key="", timeout=240):
+    data = json.dumps(payload).encode() if payload is not None else None
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+    if key:
+        req.add_header("Authorization", "Bearer " + key)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+def ollama_up(url):
+    try:
+        http_json(url.rstrip("/") + "/api/tags", timeout=2)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def pick_backend(conf):
+    """Which Ask backend to use right now: claude, ollama, openai, off, or None (nothing set up)."""
+    a = ask_conf(conf)
+    b = (a.get("backend") or "auto").lower()
+    if b != "auto":
+        return b
+    if claude_path():
+        return "claude"
+    if ollama_up(a["ollama_url"]):
+        return "ollama"
+    return None
+
+
+ASK_SETUP_TIP = ("I don't have a brain hooked up yet! Pick one:\n"
+                 "- Local and free: install Ollama (ollama.com), then run: ollama pull llama3.2:3b\n"
+                 "- Or Claude Code (needs a paid Claude plan): claude.com/claude-code\n"
+                 "Then ask me again. The README's 'Ask Bruce' section has the details.")
 
 
 def load_conf():
@@ -591,6 +656,9 @@ class Yeti(Gtk.Window):
         self.write_pid()
         unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, self.on_knock_signal)
         unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR2, lambda: (self.check_mode(), True)[1])
+        unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGHUP, lambda: (self.open_settings(), True)[1])
+        if "--settings" in sys.argv:
+            GLib.timeout_add(1500, lambda: (self.open_settings(), False)[1])
         GLib.timeout_add(1200, lambda: (self.start_exit(self.greet), False)[1])
 
     # -- geometry ------------------------------------------------------------------------------
@@ -1127,13 +1195,31 @@ class Yeti(Gtk.Window):
         else:
             item("Suit up (ops mode)", lambda: self.set_mode("ops"))
         item("Roaming: " + ("on (click to stop)" if self.conf["roam"] else "off (click to allow)"), self.toggle_roam)
-        item("Edit settings", lambda: spawn(*(cmd_for("editor", CONF_PATH) or ["xdg-open", CONF_PATH])) if os.path.exists(CONF_PATH)
-             or save_conf(self.conf) is None else None)
+        item("Settings…", self.open_settings)
         m.append(Gtk.SeparatorMenuItem())
         item("Quit " + self.name, Gtk.main_quit)
         m.show_all()
         m.popup_at_pointer(ev)
         self._ctx = m
+
+    def open_settings(self):
+        if getattr(self, "settings_win", None):
+            self.settings_win.present(); return
+        import settings
+        self.settings_win = settings.Settings(self, sys.modules[__name__])
+        self.settings_win.connect("destroy", lambda *_: setattr(self, "settings_win", None))
+        self.settings_win.present()
+
+    def open_config_file(self):
+        if not os.path.exists(CONF_PATH):
+            save_conf(self.conf)
+        spawn(*(cmd_for("editor", CONF_PATH) or ["xdg-open", CONF_PATH]))
+
+    def reload_conf(self):
+        """Settings were saved: pick them up without a restart (size needs one)."""
+        self.conf = load_conf()
+        self.check_mode()
+        self.queue_draw()
 
     def toggle_roam(self):
         self.conf["roam"] = not self.conf["roam"]
@@ -1401,11 +1487,21 @@ class Yeti(Gtk.Window):
         self.show_ask()
 
     def stop_ask(self):
-        if self.chat_proc:
+        job = self.chat_proc
+        if isinstance(job, HttpJob):              # can't interrupt the request: drop its answer instead
+            job.cancelled = True
+            self._answer("Okay, stopped.", None, True)
+        elif job:
             try:
-                os.killpg(self.chat_proc.pid, signal.SIGTERM)
+                os.killpg(job.pid, signal.SIGTERM)
             except OSError:
                 pass
+
+    def web_line(self):
+        if getattr(self, "ask_backend", "claude") == "claude":
+            return "Search the web when a question needs current facts."
+        return ("You can't search the web and your knowledge may be out of date; say so when a question "
+                "needs current facts (versions, news, prices) and suggest where to check.")
 
     def persona(self):
         if self.suit == "dark":
@@ -1419,8 +1515,8 @@ class Yeti(Gtk.Window):
                 "to work on. "
                 + (self.conf.get("about") or "") + " "
                 "Answer in a chat bubble: brief (under ~120 words unless asked for more), plain text, short "
-                "bullet lines are fine, no markdown headings or tables. Search the web when a question needs "
-                "current facts. You cannot run commands or change files; give the exact command instead. "
+                "bullet lines are fine, no markdown headings or tables. " + self.web_line() + " "
+                "You cannot run commands or change files; give the exact command instead. "
                 "Current status of this computer: " + " | ".join(self.mon.summary_lines())
             )
         return (
@@ -1431,7 +1527,7 @@ class Yeti(Gtk.Window):
             + (self.conf.get("about") or "") + " "
             "You answer in a chat bubble: be warm, a little playful, and brief (under ~120 words unless asked "
             "for more). Plain text only, no markdown headings or tables; short bullet lines are fine. "
-            "Search the web when a question needs current facts. You cannot run commands or change files; "
+            + self.web_line() + " You cannot run commands or change files; "
             "when an action is needed, give the exact command or say which button in your menu does it. "
             "For security learning, focus on defensive and lab-only practice on their own systems. "
             "Current status of this laptop: " + " | ".join(self.mon.summary_lines())
@@ -1447,7 +1543,16 @@ class Yeti(Gtk.Window):
         self.show_ask()
         self.chat_box.pack_start(self.bubble.label("Thinking…", "dim"), False, False, 0)
         self.chat_box.show_all()
-        claude = shutil.which("claude") or os.path.expanduser("~/.local/bin/claude")
+        backend = self.ask_backend = pick_backend(self.conf)
+        if backend in (None, "off"):
+            self.thinking = False
+            GLib.idle_add(self._answer, ASK_SETUP_TIP if backend is None else
+                          "Asking is switched off in my settings.", None, True)
+            return
+        if backend in ("ollama", "openai"):
+            self.ask_http(backend, q)
+            return
+        claude = claude_path() or "claude"
         cmd = [claude, "-p", "--output-format", "json", "--model", self.conf["claude_model"],
                "--append-system-prompt", self.persona(),
                "--allowedTools", "WebSearch,WebFetch",
@@ -1477,6 +1582,42 @@ class Yeti(Gtk.Window):
             GLib.idle_add(self._answer, ans, sid, bad)
         threading.Thread(target=work, daemon=True).start()
 
+    def ask_http(self, backend, q):
+        """Free/local backends: Ollama, or any OpenAI-compatible server (llama.cpp, LM Studio, LocalAI...)."""
+        a = ask_conf(self.conf)
+        msgs = [{"role": "system", "content": self.persona()}]
+        for who, text in self.chat_log[-12:]:      # short memory: the last few turns, this one included
+            msgs.append({"role": "user" if who == "you" else "assistant", "content": text})
+        job = self.chat_proc = HttpJob()
+        GLib.idle_add(self._ask_started)
+
+        def work():
+            try:
+                if backend == "ollama":
+                    d = http_json(a["ollama_url"].rstrip("/") + "/api/chat",
+                                  {"model": a["ollama_model"], "messages": msgs, "stream": False})
+                    ans = (d.get("message") or {}).get("content", "")
+                else:
+                    body = {"messages": msgs}
+                    if a.get("openai_model"):
+                        body["model"] = a["openai_model"]
+                    d = http_json(a["openai_url"].rstrip("/") + "/chat/completions", body, a.get("openai_key", ""))
+                    ans = d["choices"][0]["message"]["content"]
+                ans = re.sub(r"(?s)<think>.*?</think>", "", ans).strip()   # reasoning models' scratch work
+                bad = not ans
+            except urllib.error.HTTPError as e:
+                hint = (f" Is the model downloaded? Try: ollama pull {a['ollama_model']}"
+                        if backend == "ollama" and e.code == 404 else "")
+                ans, bad = f"My {backend} brain said no (HTTP {e.code}).{hint}", True
+            except (OSError, ValueError, KeyError, IndexError) as e:
+                where = a["ollama_url"] if backend == "ollama" else a["openai_url"]
+                ans, bad = (f"I couldn't reach my {backend} brain at {where} ({type(e).__name__}). "
+                            + ("Is Ollama running? Try: ollama serve" if backend == "ollama" else
+                               "Is the server running?")), True
+            if not job.cancelled:
+                GLib.idle_add(self._answer, ans, None, bad)
+        threading.Thread(target=work, daemon=True).start()
+
     def _ask_started(self):
         if self.bubble.kind == "ask":
             self.show_ask()
@@ -1500,6 +1641,14 @@ class Yeti(Gtk.Window):
         return False
 
 
+class HttpJob:
+    """Marks an Ask request to an HTTP backend as running (stands in for the claude process)."""
+    pid = None
+
+    def __init__(self):
+        self.cancelled = False
+
+
 def running_pid():
     try:
         pid = int(open(PID_PATH).read().strip())
@@ -1516,6 +1665,8 @@ def main():
     if pid and pid != os.getpid():
         if "--knock" in sys.argv:
             os.kill(pid, signal.SIGUSR1)       # knock knock
+        elif "--settings" in sys.argv:
+            os.kill(pid, signal.SIGHUP)        # open the Settings window
         return                                 # only one Bruce at a time
     signal.signal(signal.SIGINT, signal.SIG_DFL)
     signal.signal(signal.SIGTERM, lambda *_: GLib.idle_add(Gtk.main_quit))

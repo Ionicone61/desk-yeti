@@ -89,7 +89,7 @@ apply_look() {   # GTK ICON WM BG FG CURSOR CURSOR_DEFAULT PALETTE
   set_q xfce4-terminal /color-foreground "$5"
   if [ -n "$6" ]; then set_q xfce4-terminal /color-cursor "$6"; fi
   set_q xfce4-terminal /color-cursor-use-default "$7"
-  set_q xfce4-terminal /color-palette "$8"
+  [ -n "$8" ] && set_q xfce4-terminal /color-palette "$8"
 }
 
 signal_yeti() {

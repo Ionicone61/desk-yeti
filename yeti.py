@@ -427,6 +427,8 @@ class Yeti(Gtk.Window):
         self.move(int(self.pos_x), self.floor_y)
         self.frame_timer = None
         self._fps = None
+        self.covered = False
+        GLib.timeout_add(1000, self.check_covered)
         GLib.timeout_add_seconds(self.conf["monitor"]["interval"], self.check_system)
         self.write_pid()
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, self.on_knock_signal)
@@ -508,6 +510,11 @@ class Yeti(Gtk.Window):
         now = time.monotonic()
         dt = now - self.t0 - self.t
         self.t = now - self.t0
+        # hidden behind an app window (e.g. a maximized browser): nothing to draw, just idle
+        if (self.covered and self.state == "home" and not self.raised and not self.dragging
+                and not self.bubble.get_visible()):
+            self.set_fps(1)
+            return True
         # pointer → eye tracking + activity / sleep (an X round-trip, so at most ~4×/s)
         if now - getattr(self, "_ptr_t", 0) > 0.25:
             self._ptr_t = now
@@ -629,6 +636,30 @@ class Yeti(Gtk.Window):
             self.next_roam = time.monotonic() + random.uniform(10, 25)
             if callable(cb):
                 cb()
+
+    def check_covered(self):
+        """Is he completely behind an app window? (needs Wnck; without it he never pauses)"""
+        try:
+            if not hasattr(self, "_wnck"):
+                gi.require_version("Wnck", "3.0")
+                from gi.repository import Wnck
+                self._wnck = Wnck; Wnck.Screen.get_default().force_update()
+        except (ImportError, ValueError):
+            return False
+        Wnck = self._wnck
+        scr = Wnck.Screen.get_default(); ws = scr.get_active_workspace()
+        x, y, w, h = int(self.pos_x), self.floor_y, self.W, self.H
+        was = self.covered
+        self.covered = any(
+            wx <= x and wy <= y and wx + ww >= x + w and wy + wh >= y + h
+            for win in scr.get_windows()
+            if win.get_window_type() == Wnck.WindowType.NORMAL and not win.is_minimized()
+            and (ws is None or win.is_visible_on_workspace(ws))
+            for wx, wy, ww, wh in [win.get_geometry()])
+        if was and not self.covered and self.state == "home":
+            self._last_sig = None
+            self.set_fps(self.conf.get("idle_fps", 6))
+        return True
 
     # -- Bruce / Dark Night ------------------------------------------------------------------
     @property

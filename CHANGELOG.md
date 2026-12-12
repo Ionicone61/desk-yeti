@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.2.0 (2026-12-12)
 
 - **Ops mode on KDE Plasma.** `desk-mode` now switches KDE too: the Plasma accent (and optionally the colour scheme and icon theme), the wallpaper (an image, or a video with Smart Video Wallpaper Reborn) and Konsole, including open tabs. Everything is saved and restored exactly. Tested on Plasma 6 (Wayland, CachyOS).
 - **Pick the ops colour.** `ACCENT` in `ops.conf` (or Bruce's `ops_accent`) re-tints Dark Night's glow and bubbles, the prompt, the KDE accent and Konsole. Muted red stays the default, with its hand-tuned values.

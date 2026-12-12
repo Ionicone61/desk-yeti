@@ -4,7 +4,7 @@ A dark, desktop-dwelling sibling of **Hugo**, the yeti from [ICE BOX](https://gi
 
 Every Bruce has an alter ego. When the desktop switches to **ops mode**, Bruce walks into his cave and **Dark Night** comes out: a raven-feathered watchdog with an owl-faced winged helm and a war hammer, in a muted military red.
 
-![Everyday mode with Bruce, ops mode with Dark Night](docs/ops-mode.png)
+![Everyday mode with Bruce, ops mode with Dark Night](docs/ops-mode.jpg)
 
 ![Bruce's moods](docs/moods.png)
 ![Dark Night's moods](docs/dark-night-moods.png)
@@ -24,9 +24,9 @@ Every Bruce has an alter ego. When the desktop switches to **ops mode**, Bruce w
 - **Lightweight**: about 5% of one core on a Celeron while he's out (6 fps while he stands, 15 while he moves), 0% in the cave.
 - **No voice**, in or out, on purpose.
 
-![Bruce going into his cave](docs/cave.png)
+![Bruce going into his cave](docs/cave.jpg)
 
-![An alert](docs/alert.png) ![Ask Bruce (example conversation)](docs/ask.png) ![Dark Night on watch](docs/dark-night.png)
+![An alert](docs/alert.jpg) ![Ask Bruce (example conversation)](docs/ask.jpg) ![Dark Night on watch](docs/dark-night.jpg)
 
 ## Requirements
 - Linux with a compositing desktop. Tested on Linux Mint 22 XFCE (x86_64), with drawing and monitoring also tested on a Raspberry Pi 4 running Raspberry Pi OS (arm64).

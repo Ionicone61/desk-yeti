@@ -77,6 +77,8 @@ Open **Settings… → Ask** and choose where answers come from. Press **Test** 
    - Plenty of RAM or a GPU: `ollama pull qwen2.5:7b`
 3. Open **Settings… → Ask**, choose **Ollama**, type the model name, press **Test**, then **Save**.
 
+**What to expect:** the **first question can take a minute or two** while the model loads into memory (longer from a spinning hard drive). After that, answers come in seconds. On a 2017 Core i5 laptop with 8 GB of RAM and no GPU, `llama3.2:3b` took about 2 minutes for the first answer and about 10 seconds for the next. Ollama unloads the model after 5 idle minutes, so the next "first" question is slow again.
+
 Local models can't search the web, and Bruce says so when a question needs current facts. Smaller models answer faster but make more mistakes: double-check commands before running anything that changes your system.
 
 ## Ops mode

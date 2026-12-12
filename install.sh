@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install Bruce (and Dark Night) for the current user.
 #   ./install.sh            the desk yeti
-#   ./install.sh --ops      also install desk-mode, the ops-mode desktop switch (XFCE only)
+#   ./install.sh --ops      also install desk-mode, the ops-mode desktop switch (XFCE or KDE Plasma)
 # Works on x86_64 and arm64 (Raspberry Pi OS, Ubuntu, Debian, Mint): it's plain Python + GTK 3.
 set -e
 cd "$(dirname "$0")"
@@ -36,11 +36,23 @@ cp assets/bruce-cave-door.svg assets/dark-night-ops.svg "$ICONS/"
 if [ "${1:-}" = "--ops" ]; then
   mkdir -p "$HOME/.local/bin" "$HOME/.config/desk-mode" "$HOME/.local/share/desk-mode"
   cp extras/ops-mode/desk-mode "$HOME/.local/bin/"; chmod +x "$HOME/.local/bin/desk-mode"
-  cp extras/ops-mode/prompt.sh "$HOME/.config/desk-mode/"
-  cp extras/ops-mode/recolor.py "$HOME/.local/share/desk-mode/"
+  cp extras/ops-mode/prompt.sh extras/ops-mode/prompt.fish "$HOME/.config/desk-mode/"
+  cp extras/ops-mode/recolor.py extras/ops-mode/desk_mode_kde.py "$HOME/.local/share/desk-mode/"
+  case "${XDG_CURRENT_DESKTOP:-}" in
+    *KDE*) command -v qdbus6 >/dev/null || command -v qdbus >/dev/null \
+             || echo "desk-mode on KDE needs qdbus (Arch: qt6-tools; Debian/Ubuntu: qdbus-qt6)."
+           # Konsole only switches open tabs to profiles it knew at startup, so create it now
+           python3 "$HOME/.local/share/desk-mode/desk_mode_kde.py" prepare
+           echo "Konsole windows opened from now on can switch colours live in ops mode." ;;
+    *XFCE*) ;;
+    *) echo "Note: desk-mode switches XFCE and KDE Plasma; on other desktops it only switches the yeti and prompt." ;;
+  esac
   sed "s|\$HOME|$HOME|g" extras/ops-mode/desk-mode-toggle.desktop > "$HOME/.local/share/applications/desk-mode-toggle.desktop"
-  echo "desk-mode installed. For the Kali-style prompt in ops mode, add to ~/.bashrc:"
-  echo '  [ -f "$HOME/.config/desk-mode/prompt.sh" ] && . "$HOME/.config/desk-mode/prompt.sh"'
+  echo "desk-mode installed. For the Kali-style prompt in ops mode:"
+  echo '  bash, in ~/.bashrc:  [ -f "$HOME/.config/desk-mode/prompt.sh" ] && . "$HOME/.config/desk-mode/prompt.sh"'
+  echo '  fish, at the end of ~/.config/fish/config.fish:'
+  echo '    test -f ~/.config/desk-mode/prompt.fish; and source ~/.config/desk-mode/prompt.fish'
+  echo "Pick the ops colour (ACCENT) and wallpaper in ~/.config/desk-mode/ops.conf (made on first use)."
 fi
 gtk-update-icon-cache -q -t "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
 

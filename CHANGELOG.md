@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-- Tested on **KDE Plasma (Wayland)** on Arch-based CachyOS: Bruce runs through XWayland as expected.
+- **Ops mode on KDE Plasma.** `desk-mode` now switches KDE too: the Plasma accent (and optionally the colour scheme and icon theme), the wallpaper (an image, or a video with Smart Video Wallpaper Reborn) and Konsole, including open tabs. Everything is saved and restored exactly. Tested on Plasma 6 (Wayland, CachyOS).
+- **Pick the ops colour.** `ACCENT` in `ops.conf` (or Bruce's `ops_accent`) re-tints Dark Night's glow and bubbles, the prompt, the KDE accent and Konsole. Muted red stays the default, with its hand-tuned values.
+- **fish prompt** (`prompt.fish`). The bash prompt follows the ops colour too.
+- **Hooks:** executables in `~/.config/desk-mode/hooks.d/` run after each switch (for example to recolour a Conky HUD).
+- Tested on **KDE Plasma (Wayland)** on Arch-based CachyOS: Bruce runs through XWayland and stays below windows.
 - New `panels_restart` setting: the command behind *Restart panels* (for example `systemctl --user restart conky-hud.service`). The default is unchanged.
 - The README shows how to run the homelab fetcher from a systemd user timer when there's no Conky panel to run it.
 - Uses `GLibUnix.signal_add` on PyGObject 3.52+, which silences a deprecation warning; older versions keep using `GLib.unix_signal_add`.

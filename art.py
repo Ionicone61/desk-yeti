@@ -51,6 +51,27 @@ PALETTES = {
                  BROW=(0.95, 0.74, 0.72), SCLERA=(1.0, 0.93, 0.90), CHEEK=(0.85, 0.25, 0.30),
                  NOSE=(0.30, 0.27, 0.28), SPARK=(1.0, 0.55, 0.55)),
 }
+_DARK_DEFAULT = dict(PALETTES["dark"])   # the hand-tuned muted military red
+
+
+def _mix(c, t, k):
+    return tuple(c[i] * (1 - k) + t[i] * k for i in range(3))
+
+
+def set_accent(rgb=None):
+    """Dark Night's glow colour as 0..1 floats (e.g. a green HUD); None = the default muted red.
+    Only the glow and the tints follow the accent: the raven suit stays black."""
+    pal = dict(_DARK_DEFAULT)
+    if rgb:
+        a = tuple(max(0.0, min(1.0, float(x))) for x in rgb)
+        white = (1.0, 1.0, 1.0)
+        pal.update(CYAN=a, CYAN_DEEP=tuple(x * 0.65 for x in a), CHEEK=_mix(a, white, 0.08),
+                   BROW=_mix(a, white, 0.72), SCLERA=_mix(a, white, 0.88), SPARK=_mix(a, white, 0.45))
+    PALETTES["dark"] = pal
+    if SUIT == "dark":
+        set_suit("dark")
+
+
 STEEL_HI = (0.30, 0.28, 0.31)
 STEEL_LO = (0.09, 0.085, 0.10)
 

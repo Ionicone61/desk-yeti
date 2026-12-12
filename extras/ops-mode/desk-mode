@@ -1,14 +1,19 @@
 #!/bin/bash
-# desk-mode: switch this desktop between the everyday cyan HUD look and "ops mode"
-# (dark, muted military red, Kali-style prompt, Dark Night on watch instead of Bruce).
+# desk-mode: switch this desktop between the everyday look and "ops mode" (dark, in the ops
+# colour: muted military red by default; Kali-style prompt; Dark Night on watch instead of Bruce).
 #
 #   desk-mode ops | normal | toggle | status
 #
-# The everyday look is saved the first time you go into ops mode, and restored exactly on
-# `desk-mode normal`. Ops settings: ~/.config/desk-mode/ops.conf (created on first run).
+# Works on XFCE (xfconf) and KDE Plasma (desk_mode_kde.py). The everyday look is saved when you go
+# into ops mode, and restored exactly on `desk-mode normal`.
+# Settings: ~/.config/desk-mode/ops.conf (created on first run). Extras: any executable in
+# ~/.config/desk-mode/hooks.d/ runs with "ops" or "normal" (and $ACCENT) after each switch.
 set -u
 CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/desk-mode"
 MODE_FILE="$CONF_DIR/mode"
+ACCENT_FILE="$CONF_DIR/accent"
+HOOKS="$CONF_DIR/hooks.d"
+LIB="${XDG_DATA_HOME:-$HOME/.local/share}/desk-mode"
 SAVED="$CONF_DIR/normal.saved"
 OPS_CONF="$CONF_DIR/ops.conf"
 mkdir -p "$CONF_DIR"
@@ -16,11 +21,19 @@ mkdir -p "$CONF_DIR"
 if [ ! -f "$OPS_CONF" ]; then
 cat > "$OPS_CONF" <<'EOF'
 # ops mode look (sourced by desk-mode)
-# Make red versions of your own themes and wallpaper with recolor.py (see README), then name them here.
+# The ops colour: Dark Night, the prompt, the KDE accent and Konsole all follow it.
+ACCENT="#d13c44"
+# Make ops versions of your own themes and wallpaper with recolor.py (see README), then name them here.
+# On KDE the wallpaper can also be a video, if you use the Smart Video Wallpaper Reborn plugin.
+WALLPAPER="$HOME/Pictures/ops/wallpaper-ops.jpg"
+# KDE Plasma
+KDE_COLOR_SCHEME=BreezeDark     # empty = keep your colour scheme and only change the accent
+KDE_ICON_THEME=                 # e.g. breeze-dark; empty = keep yours
+KDE_KONSOLE=1                   # 1 = recolour Konsole, open tabs included
+# XFCE
 GTK_THEME=Adwaita-dark
 ICON_THEME=Papirus-Dark
 WM_THEME=Default
-WALLPAPER="$HOME/Pictures/ops/wallpaper-ops.jpg"
 TERM_BG="#0b0708"
 TERM_FG="#e0d2d2"
 TERM_CURSOR="#d13c44"
@@ -29,6 +42,27 @@ EOF
 fi
 # shellcheck source=/dev/null
 . "$OPS_CONF"
+
+ACCENT="${ACCENT:-#d13c44}"
+case "${DESK_MODE_DESKTOP:-${XDG_CURRENT_DESKTOP:-}}" in
+  *KDE*|*kde*|*Plasma*) DESKTOP=kde ;;
+  *XFCE*|*xfce*) DESKTOP=xfce ;;
+  *) DESKTOP=other ;;
+esac
+
+kde() {   # ops | normal | save
+  ACCENT="$ACCENT" WALLPAPER="${WALLPAPER:-}" KDE_COLOR_SCHEME="${KDE_COLOR_SCHEME-BreezeDark}" \
+  KDE_ICON_THEME="${KDE_ICON_THEME:-}" KDE_KONSOLE="${KDE_KONSOLE:-1}" \
+    python3 "$LIB/desk_mode_kde.py" "$1"
+}
+
+run_hooks() {
+  [ -d "$HOOKS" ] || return 0
+  local h
+  for h in "$HOOKS"/*; do
+    [ -f "$h" ] && [ -x "$h" ] && ACCENT="$ACCENT" "$h" "$1" || true
+  done
+}
 
 current() { [ "$(cat "$MODE_FILE" 2>/dev/null)" = ops ] && echo ops || echo normal; }
 q() { xfconf-query -c "$1" -p "$2" 2>/dev/null; }
@@ -65,20 +99,28 @@ signal_yeti() {
 
 to_ops() {
   [ "$(current)" = ops ] && { echo "already in ops mode"; return; }
-  save_normal
-  apply_look "$GTK_THEME" "$ICON_THEME" "$WM_THEME" "$TERM_BG" "$TERM_FG" "$TERM_CURSOR" false "$TERM_PALETTE"
-  if [ -f "$WALLPAPER" ]; then
-    for p in $(wall_props); do set_q xfce4-desktop "$p" "$WALLPAPER"; done
-  fi
+  echo "$ACCENT" > "$ACCENT_FILE"
+  case "$DESKTOP" in
+    xfce)
+      save_normal
+      apply_look "$GTK_THEME" "$ICON_THEME" "$WM_THEME" "$TERM_BG" "$TERM_FG" "$TERM_CURSOR" false "$TERM_PALETTE"
+      if [ -f "$WALLPAPER" ]; then
+        for p in $(wall_props); do set_q xfce4-desktop "$p" "$WALLPAPER"; done
+      fi ;;
+    kde) kde ops ;;
+  esac
   echo ops > "$MODE_FILE"
   signal_yeti
+  run_hooks ops
   notify-send -i security-high "Ops mode" "Dark Night is on watch." 2>/dev/null || true
   echo "ops mode on"
 }
 
 to_normal() {
   [ "$(current)" = normal ] && { echo "already in normal mode"; return; }
-  if [ -f "$SAVED" ]; then
+  if [ "$DESKTOP" = kde ]; then
+    kde normal
+  elif [ "$DESKTOP" = xfce ] && [ -f "$SAVED" ]; then
     local GTK_THEME ICON_THEME WM_THEME TERM_BG TERM_FG TERM_CURSOR TERM_CURSOR_DEFAULT TERM_PALETTE
     eval "$(grep -v '^WALL ' "$SAVED")"
     apply_look "$GTK_THEME" "$ICON_THEME" "$WM_THEME" "$TERM_BG" "$TERM_FG" "$TERM_CURSOR" \
@@ -87,6 +129,7 @@ to_normal() {
   fi
   echo normal > "$MODE_FILE"
   signal_yeti
+  run_hooks normal
   notify-send -i security-low "Normal mode" "Bruce is back." 2>/dev/null || true
   echo "normal mode on"
 }

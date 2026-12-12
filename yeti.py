@@ -53,6 +53,7 @@ DEFAULTS = {
     "claude_model": "sonnet",
     "about": "",                    # a sentence about this machine / your homelab, given to Ask
     "homepage_url": "",          # your Homepage/dashboard URL (Homelab button)
+    "ops_accent": "",            # Dark Night's colour, e.g. "#33e07a"; empty = desk-mode's, else muted red
     "panels_restart": "",        # shell command for "Restart panels" (empty = restart conky left/right.conf)
     "monitor": {
         "interval": 5, "cpu_pct": 90, "cpu_samples": 6, "mem_pct": 90, "mem_crit_pct": 97,
@@ -100,12 +101,63 @@ OPS_SWAP = [("0,216,255", "209,60,68"), ("#00d8ff", "#d13c44"), ("#00a8cc", "#9e
             ("#7fdcff", "#e39a9c"), ("#d8e6f3", "#ece0e0"), ("#7f99ad", "#a88a8c"), ("#e8f6ff", "#fbeeee"),
             ("#0a1018", "#110a0b"), ("#0e1824", "#1b1012"), ("#16283a", "#381b1e"), ("2,7,12,0.92", "12,4,5,0.92")]
 BUBBLE_BG = {"bruce": (0.035, 0.06, 0.095), "dark": (0.075, 0.03, 0.035)}
+ACCENT_PATH = os.path.join(os.path.dirname(MODE_PATH), "accent")   # written by desk-mode
+OPS_ACCENT = None    # (r, g, b) 0..255, or None for the default muted red
+
+
+def parse_hex(s):
+    s = (s or "").strip().lstrip("#")
+    if len(s) == 3:
+        s = "".join(c * 2 for c in s)
+    try:
+        return tuple(int(s[i:i + 2], 16) for i in (0, 2, 4)) if len(s) == 6 else None
+    except ValueError:
+        return None
+
+
+def read_accent(conf):
+    """Ops colour: config "ops_accent", else the one desk-mode publishes, else None (red)."""
+    a = parse_hex(conf.get("ops_accent"))
+    if a is None:
+        try:
+            with open(ACCENT_PATH) as f:
+                a = parse_hex(f.read())
+        except OSError:
+            pass
+    return a
+
+
+def set_ops_accent(rgb):
+    """Re-tint Dark Night's drawing and bubbles; the default red keeps its hand-tuned values."""
+    global OPS_ACCENT
+    OPS_ACCENT = rgb
+    art.set_accent(tuple(x / 255 for x in rgb) if rgb else None)
+    if rgb:
+        f = [x / 255 for x in rgb]
+        BUBBLE_BG["dark"] = tuple(0.03 + 0.045 * x for x in f)
+    else:
+        BUBBLE_BG["dark"] = (0.075, 0.03, 0.035)
+
+
+def ops_swap():
+    if not OPS_ACCENT:
+        return OPS_SWAP
+    a = OPS_ACCENT
+    def mix(t, k): return tuple(round(a[i] * (1 - k) + t[i] * k) for i in range(3))
+    def hx(c): return "#%02x%02x%02x" % c
+    def dark(base, k): return tuple(min(255, round(base + a[i] * k)) for i in range(3))
+    w, g = (255, 255, 255), (140, 140, 140)
+    return [("0,216,255", "%d,%d,%d" % a), ("#00d8ff", hx(a)), ("#00a8cc", hx(tuple(round(x * 0.76) for x in a))),
+            ("#bfefff", hx(mix(w, 0.72))), ("#7fdcff", hx(mix(w, 0.45))), ("#d8e6f3", hx(mix(w, 0.86))),
+            ("#7f99ad", hx(mix(g, 0.7))), ("#e8f6ff", hx(mix(w, 0.93))), ("#0a1018", hx(dark(8, 0.035))),
+            ("#0e1824", hx(dark(12, 0.05))), ("#16283a", hx(dark(10, 0.2))),
+            ("2,7,12,0.92", "%d,%d,%d,0.92" % dark(3, 0.03))]
 
 
 def css_for(suit):
     css = CSS.decode()
     if suit == "dark":
-        for a, b in OPS_SWAP:
+        for a, b in ops_swap():
             css = css.replace(a, b)
     return css.encode()
 
@@ -385,6 +437,7 @@ class Yeti(Gtk.Window):
         self.connect("configure-event", self.on_configure)
         self.connect("destroy", Gtk.main_quit)
 
+        set_ops_accent(read_accent(self.conf))
         self.suit = "dark" if read_mode() == "ops" else "bruce"
         art.set_suit(self.suit)
         self.pending_suit = None
@@ -684,6 +737,12 @@ class Yeti(Gtk.Window):
 
     def check_mode(self):
         """Ops mode on → Bruce goes into the cave and Dark Night comes out (and back again)."""
+        accent = read_accent(self.conf)
+        if accent != OPS_ACCENT:                     # desk-mode changed the ops colour
+            set_ops_accent(accent)
+            if self.suit == "dark":
+                self.css.load_from_data(css_for("dark")); self._last_sig = None
+                self.queue_draw(); self.bubble.queue_draw()
         want = "dark" if read_mode() == "ops" else "bruce"
         if want == self.suit and self.pending_suit is None:
             return

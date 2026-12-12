@@ -2,7 +2,7 @@
 
 A dark, desktop-dwelling sibling of **Hugo**, the yeti from [ICE BOX](https://github.com/Ionicone61/ice-box). Bruce lives on your Linux desktop, keeps an eye on the machine and your homelab, and only speaks up when something needs you. Think late-90s Office Assistant, minus the interruptions.
 
-Every Bruce has an alter ego. When the desktop switches to **ops mode**, Bruce walks into his cave and **Dark Night** comes out: a raven-feathered watchdog with an owl-faced winged helm and a war hammer, in a muted military red.
+Every Bruce has an alter ego. When the desktop switches to **ops mode**, Bruce walks into his cave and **Dark Night** comes out: a raven-feathered watchdog with an owl-faced winged helm and a war hammer, in a muted military red (or any ops colour you pick).
 
 ![Everyday mode with Bruce, ops mode with Dark Night](docs/ops-mode.jpg)
 
@@ -39,8 +39,8 @@ Every Bruce has an alter ego. When the desktop switches to **ops mode**, Bruce w
 | Platform | Bruce | desk-mode |
 |---|---|---|
 | Linux, X11 (XFCE, MATE, Cinnamon, LXDE…) | Yes | XFCE only |
-| Linux, Wayland (GNOME, KDE, Pi OS labwc) | Runs via XWayland; staying below other windows depends on the compositor | No |
-| KDE Plasma (Wayland), e.g. CachyOS | Tested: draws, greets, roams, cave and knock work through XWayland | No |
+| Linux, Wayland (GNOME, Pi OS labwc) | Runs via XWayland; staying below other windows depends on the compositor | No |
+| KDE Plasma (Wayland), e.g. CachyOS | Tested: draws, greets, roams, stays below windows, cave and knock work through XWayland | Yes |
 | Raspberry Pi OS (arm64) | Drawing and monitoring tested; desktop behaviour untested | No |
 | Windows, macOS | No: he relies on X11 window hints, `/proc` and Unix signals | No |
 
@@ -49,23 +49,33 @@ Every Bruce has an alter ego. When the desktop switches to **ops mode**, Bruce w
 ## Install
 ```sh
 ./install.sh          # Bruce
-./install.sh --ops    # Bruce + desk-mode (ops mode switch, XFCE)
+./install.sh --ops    # Bruce + desk-mode (ops mode switch, XFCE or KDE Plasma)
 python3 ~/.local/share/desk-yeti/yeti.py &
 ```
 `install.sh` copies the app to `~/.local/share/desk-yeti`, creates `~/.config/desk-yeti/config.json` from `config.example.json`, adds a login autostart entry, and installs the **Knock for Bruce** launcher (and **Ops mode** with `--ops`). Add those launchers to your panel to get the taskbar buttons.
 
 ## Ops mode
-`desk-mode ops | normal | toggle | status` switches the whole desktop: GTK, icon and window-border themes, wallpaper, terminal colours and a Kali-style two-line prompt. Bruce hands over to Dark Night through the cave door. Your everyday look is saved the first time and restored exactly on `desk-mode normal`.
+`desk-mode ops | normal | toggle | status` switches the whole desktop into a dark look in one **ops colour**, adds a Kali-style two-line prompt, and Bruce hands over to Dark Night through the cave door. Your everyday look is saved when you switch and restored exactly on `desk-mode normal`. Add the **Ops mode** launcher to your panel for a one-click toggle.
 
-- The mode lives in `~/.config/desk-mode/mode`. Without desk-mode installed, right-click → *Suit up* switches just the yeti.
-- Ops colours come from `~/.config/desk-mode/ops.conf`.
-- To make red versions of your own theme and wallpaper:
+| | XFCE | KDE Plasma 6 (tested; Plasma 5 should work, untested) |
+|---|---|---|
+| Colours | GTK, icon and window-border themes | Colour scheme (optional) + Plasma accent: highlights, window frames, links |
+| Wallpaper | Image | Image, or a video with the Smart Video Wallpaper Reborn plugin |
+| Terminal | xfce4-terminal palette | Konsole: an ops profile, applied live to open tabs too |
+| Prompt | bash (`prompt.sh`) | bash (`prompt.sh`) or fish (`prompt.fish`) |
+
+- **Pick your colour.** Muted military red is the default. Set `ACCENT` in `~/.config/desk-mode/ops.conf` (for example `"#33e07a"` for a green HUD) and everything follows it: Dark Night's glow and bubbles, the prompt, the KDE accent and Konsole. Bruce can also take his own colour from `ops_accent` in his config.
+- **Settings** live in `~/.config/desk-mode/ops.conf` (created on first use): `ACCENT`, `WALLPAPER`, and per-desktop options such as `KDE_COLOR_SCHEME`, `KDE_ICON_THEME`, `KDE_KONSOLE`, or the XFCE themes.
+- **KDE needs** `qdbus` (Arch: `qt6-tools`; Debian/Ubuntu: `qdbus-qt6`). Konsole can only switch open tabs to a profile it knew when it started, so the installer creates the ops profile up front. Konsole windows that were already open keep their colours until you reopen them.
+- **Prompt:** for bash add `[ -f ~/.config/desk-mode/prompt.sh ] && . ~/.config/desk-mode/prompt.sh` to `~/.bashrc`. For fish, put `test -f ~/.config/desk-mode/prompt.fish; and source ~/.config/desk-mode/prompt.fish` at the **end** of `config.fish`; outside ops mode it shows your own prompt.
+- **Hooks** switch anything else, such as a Conky HUD: every executable in `~/.config/desk-mode/hooks.d/` runs after each switch with `ops` or `normal` as its argument and the colour in `$ACCENT`. For example, a hook can restart Conky with ops-coloured copies of its config.
+- The mode lives in `~/.config/desk-mode/mode` and the colour in `~/.config/desk-mode/accent`. Without desk-mode, right-click → *Suit up* switches just the yeti.
+- To make ops versions of your own theme and wallpaper image:
   ```sh
   python3 ~/.local/share/desk-mode/recolor.py ~/.themes/MyTheme ~/.themes/MyTheme-Ops MyTheme MyTheme-Ops
   python3 -c "import sys; sys.path.insert(0, '$HOME/.local/share/desk-mode'); import recolor; recolor.recolor_image('wall.jpg', 'wall-ops.jpg', darken=0.92)"
   ```
-  `recolor.py` needs numpy and Pillow (`sudo apt install python3-numpy python3-pil`).
-- desk-mode drives XFCE through `xfconf-query`. Other desktops can still use the mode file and the yeti switch.
+  `recolor.py` makes the red look and needs numpy and Pillow (`sudo apt install python3-numpy python3-pil`). For a video wallpaper in another colour, shift its hue with ffmpeg, e.g. cyan to green: `ffmpeg -i wall.mp4 -vf hue=h=-45 -an wall-ops.mp4`.
 
 ## Homelab monitoring (optional)
 `extras/homelab_fetch.py` reads Proxmox stats through a [Homepage](https://gethomepage.dev) dashboard's API proxy (so no Proxmox credentials live on the laptop), checks each Homepage service, and reads `tailscale status`. Set `HOMELAB_HOMEPAGE` and run it every ~15 seconds, for example from Conky's `${texeci 15 python3 .../homelab_fetch.py}`. It writes `$XDG_RUNTIME_DIR/conky-homelab.txt`, which Bruce reads.

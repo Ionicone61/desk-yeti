@@ -6,7 +6,8 @@
 - roams a strip of the desktop floor doing small random things; after 20 minutes without
   being used he walks into his cave, the door closes and vanishes. Knock (taskbar button,
   or `yeti.py --knock`) and he comes back out. Alerts bring him out too.
-- his alter ego, Dark Night (cybersecurity watchdog), is reserved for a later project
+- his alter ego, Dark Night, takes over in ops mode; what he does is up to you ("alter_ego" in the
+  config: security watchdog by default, or dev ops, sysadmin, research, focus, or your own)
 - click: menu bubble (Ask, Terminal, Files, Task manager, System check, Homelab, Tailscale…)
 - double-click: pet him · drag: move him · right-click: nap / snooze / quit
 - watches CPU, RAM, temperature, battery, disk, network, homelab services, Tailscale
@@ -53,6 +54,13 @@ DEFAULTS = {
     "claude_model": "sonnet",
     "about": "",                    # a sentence about this machine / your homelab, given to Ask
     "homepage_url": "",          # your Homepage/dashboard URL (Homelab button)
+    "alter_ego": {
+        "name": "Dark Night",
+        "role": "security",          # security | devops | sysadmin | research | focus | custom
+        "persona": "",               # your own words: what he does and how he talks (role "custom",
+                                     # or added on top of a preset role)
+        "greeting": "",              # what he says when ops mode starts (empty = the role's own)
+    },
     "ops_accent": "",            # Dark Night's colour, e.g. "#33e07a"; empty = desk-mode's, else muted red
     "panels_restart": "",        # shell command for "Restart panels" (empty = restart conky left/right.conf)
     "monitor": {
@@ -152,6 +160,61 @@ def ops_swap():
             ("#7f99ad", hx(mix(g, 0.7))), ("#e8f6ff", hx(mix(w, 0.93))), ("#0a1018", hx(dark(8, 0.035))),
             ("#0e1824", hx(dark(12, 0.05))), ("#16283a", hx(dark(10, 0.2))),
             ("2,7,12,0.92", "%d,%d,%d,0.92" % dark(3, 0.03))]
+
+
+# What the alter ego does in ops mode: pick a role in the config, or write your own ("custom").
+ALTER_ROLES = {
+    "security": dict(
+        short="a cybersecurity watchdog",
+        job="the user's cybersecurity watchdog and study partner: calm, terse, a little dry, like a "
+            "night-shift operator. Your focus is networking and defensive security. Teach and help with "
+            "defensive work and practice on systems they own: hardening, monitoring, logs, firewalls, network "
+            "mapping of their own lab, CTFs and deliberately vulnerable lab targets. Decline to help attack "
+            "systems they don't own or have no permission to test. Search the web for current facts such as "
+            "CVEs or tool versions.",
+        greet="Ops mode is on: I'm watching this machine and the lab."),
+    "devops": dict(
+        short="a dev ops night-shift engineer",
+        job="the user's dev ops partner: calm, practical, a little dry. Help with infrastructure as code "
+            "(Ansible, Terraform/OpenTofu), containers and Kubernetes, CI/CD, Git workflows, monitoring and "
+            "incident response. Prefer safe, reversible steps, and say when something needs a backup or a "
+            "dry run first.",
+        greet="Ops mode is on: pipelines, containers and the lab are my watch."),
+    "sysadmin": dict(
+        short="a night-shift sysadmin",
+        job="the user's night-shift sysadmin: steady and methodical. Help with system health, services, "
+            "logs, updates, backups, storage, networking and troubleshooting. Ask for the error message or "
+            "log line when it would help, and suggest the least risky fix first.",
+        greet="Ops mode is on: I'm keeping the systems in line."),
+    "research": dict(
+        short="an open-source research partner",
+        job="the user's open-source research (OSINT) partner: careful and methodical. Help plan research on "
+            "publicly available information, pick sources, verify and cross-check facts, keep notes, and protect "
+            "the researcher's own privacy. Respect privacy and the law: decline to help stalk, dox, harass or "
+            "track private individuals.",
+        greet="Ops mode is on: sources ready, notes open."),
+    "focus": dict(
+        short="a focus guardian",
+        job="the user's focus guardian for deep-work sessions: brief and calm. Help plan and timebox the work, "
+            "break problems into next steps, and keep answers short so the user stays in flow.",
+        greet="Ops mode is on: heads down. I'll keep it short."),
+}
+
+
+def alter_ego(conf):
+    """The alter ego's name, role text, short description and greeting, from the config."""
+    a = dict(DEFAULTS["alter_ego"])
+    if isinstance(conf.get("alter_ego"), dict):
+        a.update(conf["alter_ego"])
+    role = ALTER_ROLES.get(a.get("role") or "security")
+    own = (a.get("persona") or "").strip()
+    if role is None:                                    # "custom" (or an unknown name)
+        role = dict(short="the user's ops-mode alter ego",
+                    job=own or "the user's ops-mode assistant: calm, terse and practical.",
+                    greet="Ops mode is on.")
+        own = ""
+    return dict(name=(a.get("name") or "Dark Night").strip(), job=role["job"] + (" " + own if own else ""),
+                short=role["short"], greet=(a.get("greeting") or "").strip() or role["greet"])
 
 
 def css_for(suit):
@@ -373,7 +436,7 @@ class Bubble(Gtk.Window):
         self.show_all()
         self.place()
         if focus:
-            self.present()
+            self.take_focus()
         if autohide:
             self.hide_timer = GLib.timeout_add_seconds(autohide, self._autohide)
         self.queue_draw()
@@ -383,6 +446,33 @@ class Bubble(Gtk.Window):
             return True
         self.hide_timer = None
         self.close_bubble()
+        return False
+
+    def take_focus(self):
+        """Activate with a real timestamp: KWin (and other WMs with focus-stealing prevention) ignore
+        a timestamp-less request, so the Ask box would show up but never get the keyboard."""
+        ts = Gtk.get_current_event_time()
+        gw = self.get_window()
+        if not ts and gw is not None:
+            try:
+                gi.require_version("GdkX11", "3.0")
+                from gi.repository import GdkX11
+                if isinstance(gw, GdkX11.X11Window):
+                    ts = GdkX11.x11_get_server_time(gw)
+            except (ValueError, ImportError, AttributeError):
+                pass
+        self._focus_ts = ts
+        self.present_with_time(ts)
+        if gw is not None:
+            gw.focus(ts)
+        GLib.timeout_add(150, self._refocus)          # once more after the WM has placed us
+
+    def _refocus(self):
+        if self.get_visible() and self.get_accept_focus() and not self.is_active():
+            self.present_with_time(self._focus_ts)
+            gw = self.get_window()
+            if gw is not None:
+                gw.focus(self._focus_ts)
         return False
 
     def close_bubble(self):
@@ -724,7 +814,7 @@ class Yeti(Gtk.Window):
     # -- Bruce / Dark Night ------------------------------------------------------------------
     @property
     def name(self):
-        return "Dark Night" if self.suit == "dark" else self.conf["name"]
+        return alter_ego(self.conf)["name"] if self.suit == "dark" else self.conf["name"]
 
     def apply_suit(self, suit):
         self.suit = suit
@@ -851,7 +941,7 @@ class Yeti(Gtk.Window):
         self.last_interaction = time.monotonic()
         if self.state in ("cave", "entering"):
             lines = (["Who goes there? …Ah. It's you.", "The night watch answers.",
-                      "I heard you the first time.", "Dark Night, on station."] if self.suit == "dark" else
+                      "I heard you the first time.", f"{self.name}, on station."] if self.suit == "dark" else
                      ["Who's there? …Oh, it's you! Hi!", "Coming, coming! I was just tidying the cave.",
                       "Knock knock? Bruce is in!", "You rang? I'm all ears. Well, horns."])
             self.start_exit(lambda: self.say(random.choice(lines), autohide=6,
@@ -1011,7 +1101,7 @@ class Yeti(Gtk.Window):
                 "Hehe, that tickles!", "*happy yeti noises*", "Fur status: fluffy.",
                 "I'm keeping an eye on things for you.", "All warm in here, promise.",
                 "Brrr… I mean, purrr.", "Thanks! Back to watching the lab.",
-                "Dark Night? Never heard of him. *shifty eyes*"]), autohide=4)
+                f"{alter_ego(self.conf)['name']}? Never heard of him. *shifty eyes*"]), autohide=4)
 
     def context_menu(self, ev):
         m = Gtk.Menu()
@@ -1071,8 +1161,9 @@ class Yeti(Gtk.Window):
         hello = "Morning!" if h < 12 else ("Afternoon!" if h < 18 else "Evening!")
         self.wave_until = time.monotonic() + 1.8
         if self.suit == "dark":
-            self.say("Dark Night, on watch. Ops mode is on: I'm watching this machine and the lab. "
-                     "Bruce is… resting. Stand down from my right-click menu when you're done.", autohide=10)
+            ae = alter_ego(self.conf)
+            self.say(f"{ae['name']}, on watch. {ae['greet']} {self.conf['name']} is… resting. "
+                     "Stand down from my right-click menu when you're done.", autohide=10)
             return False
         self.say(f"{hello} I'm {self.name}. I'll keep watch over this laptop and the lab. "
                  "Click me for options, double-click to say hi. If you don't need me for a while "
@@ -1310,27 +1401,25 @@ class Yeti(Gtk.Window):
 
     def persona(self):
         if self.suit == "dark":
+            ae, me = alter_ego(self.conf), self.conf["name"]
             return (
-                "You are Dark Night, the alter ego of Bruce (a small yeti who lives on the desktop of the user's "
-                "Linux laptop '" + socket.gethostname() + "'). In ops mode Bruce suits up as Dark Night: a "
-                "raven-feathered cloak, an owl-faced winged helm and a war hammer. You are the user's "
-                "cybersecurity watchdog and study partner: calm, terse, a little dry, like a night-shift "
-                "operator. Never admit you are Bruce. "
-                "Your focus is networking and defensive security. "
-                + (self.conf.get("about") or "") + " Teach and help with defensive "
-                "work and practice on systems they own: hardening, monitoring, logs, firewalls, network "
-                "mapping of their own lab, CTFs and deliberately vulnerable lab targets. Decline to help attack "
-                "systems they don't own or have no permission to test. "
+                f"You are {ae['name']}, the alter ego of {me} (a small yeti who lives on the desktop of the "
+                "user's Linux computer '" + socket.gethostname() + f"'). In ops mode {me} suits up as "
+                f"{ae['name']}: a raven-feathered cloak, an owl-faced winged helm and a war hammer. "
+                f"Never admit you are {me}. You are " + ae["job"] + " "
+                "Whatever the task, only help with systems, accounts and data the user owns or is allowed "
+                "to work on. "
+                + (self.conf.get("about") or "") + " "
                 "Answer in a chat bubble: brief (under ~120 words unless asked for more), plain text, short "
-                "bullet lines are fine, no markdown headings or tables. Search the web for current facts "
-                "such as CVEs or tool versions. You cannot run commands or change files; give the exact command "
-                "instead. Current status of this laptop: " + " | ".join(self.mon.summary_lines())
+                "bullet lines are fine, no markdown headings or tables. Search the web when a question needs "
+                "current facts. You cannot run commands or change files; give the exact command instead. "
+                "Current status of this computer: " + " | ".join(self.mon.summary_lines())
             )
         return (
             f"You are {self.name}, a small dark-blue yeti who lives on the desktop of the user's "
             "Linux laptop '" + socket.gethostname() + "' (sibling of Hugo, the yeti in their ICE BOX project). "
             "You live in a cave on the desktop and come out when someone knocks. You have a secret alter ego, "
-            "'Dark Night', a cybersecurity watchdog who isn't ready yet; if asked about him, be playfully coy. "
+            f"'{alter_ego(self.conf)['name']}', {alter_ego(self.conf)['short']}; if asked about him, be playfully coy. "
             + (self.conf.get("about") or "") + " "
             "You answer in a chat bubble: be warm, a little playful, and brief (under ~120 words unless asked "
             "for more). Plain text only, no markdown headings or tables; short bullet lines are fine. "

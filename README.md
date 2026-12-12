@@ -2,7 +2,7 @@
 
 A dark, desktop-dwelling sibling of **Hugo**, the yeti from [ICE BOX](https://github.com/Ionicone61/ice-box). Bruce lives on your Linux desktop, keeps an eye on the machine and your homelab, and only speaks up when something needs you. Think late-90s Office Assistant, minus the interruptions.
 
-Every Bruce has an alter ego. When the desktop switches to **ops mode**, Bruce walks into his cave and **Dark Night** comes out: a raven-feathered watchdog with an owl-faced winged helm and a war hammer, in a muted military red (or any ops colour you pick).
+Every Bruce has an alter ego. When the desktop switches to **ops mode**, Bruce walks into his cave and **Dark Night** comes out: a raven-feathered watchdog with an owl-faced winged helm and a war hammer, in a muted military red (or any ops colour you pick). **You decide what he's for**: a security watchdog by default, or a dev ops partner, a sysadmin, a research partner, a focus guardian, or something you describe yourself.
 
 ![Everyday mode with Bruce, ops mode with Dark Night](docs/ops-mode.jpg)
 
@@ -20,7 +20,7 @@ Every Bruce has an alter ego. When the desktop switches to **ops mode**, Bruce w
 - **Watches the homelab** (optional): Proxmox guests, Homepage services and Tailscale, using the file written by `extras/homelab_fetch.py`.
 - **Alerts**: he hops in front of your windows, glows amber or red, and offers the right fix button. He tells you when it's sorted, too.
 - **Task manager**: a small dark process list with End task and Force kill (with confirmation).
-- **Ask Bruce / Ask Dark Night**: type into the chat bubble. Answers come from [Claude Code](https://claude.com/claude-code) in headless mode, with web search allowed and no shell or file tools. Dark Night answers as a terse, defensive-security study partner.
+- **Ask Bruce / Ask Dark Night**: type into the chat bubble. Answers come from [Claude Code](https://claude.com/claude-code) in headless mode, with web search allowed and no shell or file tools. Dark Night answers in the role you gave him (see *Configuration*).
 - **Lightweight**: about 5% of one core on a Celeron while he's out (6 fps while he stands, 15 while he moves), 0% in the cave.
 - **No voice**, in or out, on purpose.
 
@@ -100,6 +100,17 @@ Copy `extras/homelab_fetch.py` to `~/.local/share/desk-yeti/`, then `systemctl -
 ## Configuration
 `~/.config/desk-yeti/config.json` (right-click → *Edit settings*):
 - `name`, `homepage_url`, `claude_model`, `about` (a sentence about your machine or lab, given to Ask)
+- `alter_ego`: who Bruce becomes in ops mode and what he does there:
+  ```json
+  "alter_ego": {
+    "name": "Dark Night",
+    "role": "security",
+    "persona": "",
+    "greeting": ""
+  }
+  ```
+  `role` is one of `security` (defensive security watchdog and study partner, the default), `devops` (infrastructure as code, containers, CI/CD, incidents), `sysadmin` (system health, logs, backups, troubleshooting), `research` (open-source research on public information, with privacy limits), `focus` (deep-work sessions, short answers), or `custom`. With `custom`, `persona` is the whole job description in your own words, e.g. `"A calm pair-programmer for my Rust projects."`; with a preset role, `persona` is added on top of it. `greeting` replaces what he says when ops mode starts, and `name` renames him (the raven suit stays). Every role only helps with systems and accounts you own or may work on.
+- `ops_accent`: Dark Night's colour, e.g. `"#33e07a"`; empty = the colour desk-mode publishes, else muted red
 - `panels_restart`: the shell command behind *Restart panels* (default: restart Conky with `~/.config/conky/left.conf` and `right.conf`)
 - `roam`, `roam_left` / `roam_right` (the screen x range he walks in; default: the whole width), `cave_x`, `cave_after_min`, `walk_speed`
 - `fps`, `idle_fps`, `sleep_after_min`, `scale`

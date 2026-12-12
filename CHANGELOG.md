@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Choose what the alter ego does.** A new `alter_ego` setting picks his role in ops mode (`security`, `devops`, `sysadmin`, `research`, `focus`, or `custom` with your own description), and lets you rename him and change his ops-mode greeting. Security watchdog stays the default.
+- **Fix: Ask box didn't take typing on KDE Plasma.** The bubble now asks for focus with the click's timestamp, which KWin's focus-stealing prevention requires.
+
 ## v0.2.0 (2026-12-12)
 
 - **Ops mode on KDE Plasma.** `desk-mode` now switches KDE too: the Plasma accent (and optionally the colour scheme and icon theme), the wallpaper (an image, or a video with Smart Video Wallpaper Reborn) and Konsole, including open tabs. Everything is saved and restored exactly. Tested on Plasma 6 (Wayland, CachyOS).

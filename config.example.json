@@ -7,6 +7,13 @@
   "cave_after_min": 20,
   "walk_speed": 38,
   "homepage_url": "http://homepage.lan:3000",
+  "alter_ego": {
+    "name": "Dark Night",
+    "role": "security",
+    "persona": "",
+    "greeting": ""
+  },
+  "ops_accent": "",
   "panels_restart": "",
   "claude_model": "sonnet",
   "sleep_after_min": 10,

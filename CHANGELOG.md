@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Fix: Tailscale "home / away" was wrong when accept-routes stays on.** `homelab_fetch.py` used to guess from the accept-routes setting. It now checks where you are: home means this computer has an address inside a subnet your tailnet advertises (your subnet router). If you don't advertise routes, set `HOMELAB_HOME_NET=192.168.1.0/24` in the service.
+
 ## v0.4.0 (2026-12-12)
 
 - **Settings window.** Right-click → *Settings…* (or the new **Bruce settings** launcher, or `yeti.py --settings`) sets everything without editing JSON: name, size, roaming, the Ask source with a **Test** button, the alter ego's job, name, greeting and colour, and the desktop's ops look.

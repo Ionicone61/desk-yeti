@@ -6,7 +6,7 @@ laptop: Homepage proxies the Proxmox API with its own stored token, and its serv
 tells us which URLs to check. Output: key=value lines in $XDG_RUNTIME_DIR/conky-homelab.txt
 (written atomically), read by gauges.lua. Run by Conky every ~15 s via ${texeci}.
 """
-import json, os, ssl, subprocess, time, urllib.parse, urllib.request
+import ipaddress, json, os, ssl, subprocess, time, urllib.parse, urllib.request
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
 
@@ -52,6 +52,33 @@ def ago(iso):
     return f"{int(s // 86400)}d ago"
 
 
+def local_addresses():
+    """IPv4 addresses on this machine's real interfaces (not Tailscale or loopback)."""
+    try:
+        out = json.loads(subprocess.run(["ip", "-j", "-4", "addr"], capture_output=True, text=True, timeout=5).stdout)
+    except Exception:
+        return []
+    return [a["local"] for i in out if i.get("ifname") not in ("lo", "tailscale0") and "UP" in i.get("flags", [])
+            for a in i.get("addr_info", []) if a.get("local")]
+
+
+def home_or_away(st):
+    """home: this machine sits on a LAN that a tailnet peer (your subnet router) advertises.
+    Override with HOMELAB_HOME_NET=192.168.1.0/24 (comma-separated) if you don't advertise routes."""
+    nets = [n for n in os.environ.get("HOMELAB_HOME_NET", "").split(",") if n.strip()]
+    if not nets:
+        for p in st.get("Peer", {}).values():
+            nets += [r for r in (p.get("PrimaryRoutes") or []) if ":" not in r and not r.startswith("0.0.0.0")]
+    if not nets:
+        return "?"
+    try:
+        nets = [ipaddress.ip_network(n.strip(), strict=False) for n in nets]
+        mine = [ipaddress.ip_address(a) for a in local_addresses()]
+    except ValueError:
+        return "?"
+    return "home" if any(a in n for a in mine for n in nets) else "away"
+
+
 def tailscale_lines():
     """tsmode=home|away|down, then tsdev=name|ip|online|self|ago|exit lines (self first)."""
     try:
@@ -61,12 +88,7 @@ def tailscale_lines():
         return ["tsmode=down"]
     if st.get("BackendState") != "Running":
         return ["tsmode=down"]
-    try:
-        prefs = json.loads(subprocess.run(["tailscale", "debug", "prefs"], capture_output=True,
-                                          text=True, timeout=5).stdout)
-        mode = "away" if prefs.get("RouteAll") else "home"   # set by the NM dispatcher hook
-    except Exception:
-        mode = "?"
+    mode = home_or_away(st)
     out = [f"tsmode={mode}"]
     peers = [(st["Self"], True)] + [(p, False) for p in st.get("Peer", {}).values()]
     peers.sort(key=lambda x: (not x[1], not x[0].get("Online"), x[0].get("DNSName", "")))

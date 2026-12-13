@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Bruce hurries on a mode switch.** When the desktop mode changes, he runs to the cave at 4× speed and the cave door plays twice as fast, so the suit change takes a few seconds instead of a minute or two. If the switch comes as he's walking out, he turns straight back.
+- **Fix: the Settings window slowed Bruce to a crawl.** v0.4.0's Walk speed box treated the speed as a 0.3–3 multiplier, so saving Settings clamped the default 38 px/s to 3 px/s. Settings now shows a multiplier (1.0 = normal) and saves px/s. Configs already saved with a small value are read as multipliers, so nobody needs to fix theirs by hand.
+
 - **Fix: Tailscale "home / away" was wrong when accept-routes stays on.** `homelab_fetch.py` used to guess from the accept-routes setting. It now checks where you are: home means this computer has an address inside a subnet your tailnet advertises (your subnet router). If you don't advertise routes, set `HOMELAB_HOME_NET=192.168.1.0/24` in the service.
 
 ## v0.4.0 (2026-12-12)

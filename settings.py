@@ -112,8 +112,9 @@ class Settings(Gtk.Window):
         self.row(g, "Wander around", self.w_roam)
         self.w_cave = Gtk.SpinButton.new_with_range(1, 240, 1); self.w_cave.set_value(c["cave_after_min"])
         self.row(g, "Cave after (min)", self.w_cave, "He goes into his cave after this long without being used.")
-        self.w_speed = Gtk.SpinButton.new_with_range(0.3, 3, 0.1); self.w_speed.set_value(c["walk_speed"])
-        self.row(g, "Walk speed", self.w_speed)
+        self.w_speed = Gtk.SpinButton.new_with_range(0.3, 3, 0.1)
+        self.w_speed.set_value(self.y.walk_multiplier(c["walk_speed"]))
+        self.row(g, "Walk speed (×)", self.w_speed, "1.0 is his normal pace. He always hurries when the desktop mode changes.")
         self.w_scale = Gtk.SpinButton.new_with_range(0.5, 2.5, 0.1); self.w_scale.set_value(c["scale"])
         self.row(g, "Size", self.w_scale, "Applies after restarting him.")
         self.w_home = self.row(g, "Homelab page", self.entry(c.get("homepage_url", "")),
@@ -226,7 +227,7 @@ class Settings(Gtk.Window):
         c["name"] = self.w_name.get_text().strip() or "Bruce"
         c["roam"] = self.w_roam.get_active()
         c["cave_after_min"] = int(self.w_cave.get_value())
-        c["walk_speed"] = round(self.w_speed.get_value(), 1)
+        c["walk_speed"] = round(self.w_speed.get_value() * self.y.WALK_BASE)       # stored as px/s
         c["scale"] = round(self.w_scale.get_value(), 1)
         c["homepage_url"] = self.w_home.get_text().strip()
         c["about"] = self.w_about.get_text().strip()

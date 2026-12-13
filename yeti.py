@@ -242,6 +242,19 @@ def css_for(suit):
     return css.encode()
 
 
+WALK_BASE = 38   # px/s at "1.0×"
+
+
+def walk_multiplier(ws):
+    """walk_speed is px/s. v0.4.0's Settings window saved it as a 0.3–3 multiplier by mistake,
+    so a value of 5 or less is read as a multiplier. Exactly 3.0 was almost always the default (38)
+    clamped to that box's maximum, so it means normal speed."""
+    ws = float(ws or WALK_BASE)
+    if ws == 3.0:
+        return 1.0
+    return round(ws if ws <= 5 else ws / WALK_BASE, 1)
+
+
 def read_mode():
     """'ops' when the desktop is in ops mode (Dark Night's watch), else 'normal'."""
     try:
@@ -840,8 +853,10 @@ class Yeti(Gtk.Window):
         else:
             self.stretch_until = now + 1.4
 
-    def walk_to(self, x, then=None):
-        self.walk_target = float(x); self.on_arrive = then
+    def walk_to(self, x, then=None, rush=False):
+        self.walk_target = float(x); self.on_arrive = then; self.rush = rush
+        if rush:
+            self.set_fps(self.conf["fps"])
         self.facing = 1 if x > self.pos_x else -1
         self.state = "walking"
 
@@ -850,7 +865,7 @@ class Yeti(Gtk.Window):
             self.state = "home"; self.walk_target = None; self.on_arrive = None
 
     def walk_step(self, dt):
-        speed = self.conf["walk_speed"] * (2.2 if self.on_arrive == "rush" else 1.0)
+        speed = walk_multiplier(self.conf["walk_speed"]) * WALK_BASE * (4.0 if getattr(self, "rush", False) else 1.0)
         d = self.walk_target - self.pos_x
         stepd = min(abs(d), speed * max(0.0, min(dt, 0.2)))
         self.pos_x += stepd if d > 0 else -stepd
@@ -920,7 +935,10 @@ class Yeti(Gtk.Window):
             self._finish_suit_change()
         elif self.state in ("home", "walking"):
             self.go_to_cave("suit")
-        # entering: handled when the door shuts; exiting: retried on the next check
+        elif self.state == "exiting":                   # he's just coming out: go back in once he's out
+            GLib.timeout_add(600, lambda: (self.check_mode() if self.state != "exiting" else None,
+                                           self.state == "exiting")[1])
+        # entering: handled when the door shuts
 
     def _finish_suit_change(self):
         suit, self.pending_suit = self.pending_suit, None
@@ -944,8 +962,9 @@ class Yeti(Gtk.Window):
             return
         self.bubble.close_bubble()
         self.sleeping = False
+        self.cave_speed = 2.0 if reason == "suit" else 1.0   # mode switch: hurry, and a quicker door
         if abs(self.pos_x - self.cave_x) > 1:
-            self.walk_to(self.cave_x, then=self.start_enter)
+            self.walk_to(self.cave_x, then=self.start_enter, rush=reason == "suit")
         else:
             self.start_enter()
 
@@ -969,7 +988,7 @@ class Yeti(Gtk.Window):
 
     def cave_step(self, now):
         a, b, c, d, e = self.ENTER
-        el = now - self.cave_t0
+        el = (now - self.cave_t0) * getattr(self, "cave_speed", 1.0)
         if self.state == "exiting":
             el = e - el                   # play the same timeline backwards
         clamp = lambda v: max(0.0, min(1.0, v))
@@ -978,7 +997,7 @@ class Yeti(Gtk.Window):
         self.depth = self.shade = clamp((el - b) / (c - b))
         if b <= el <= c:
             self.step += 0.25
-        done = (now - self.cave_t0) >= e
+        done = (now - self.cave_t0) * getattr(self, "cave_speed", 1.0) >= e
         if not done:
             return
         if self.state == "entering":
@@ -993,7 +1012,7 @@ class Yeti(Gtk.Window):
                 self.knock_pending = False
                 GLib.timeout_add(500, lambda: (self.start_exit(self.after_exit), False)[1])
         else:
-            self.state = "home"
+            self.state = "home"; self.cave_speed = 1.0
             self.cave_alpha = self.door_open = 0.0; self.depth = self.shade = 0.0
             self.last_interaction = now
             self.next_roam = now + random.uniform(12, 25)

@@ -39,6 +39,18 @@ CONF_DIR = os.path.expanduser("~/.config/desk-yeti")
 CONF_PATH = os.path.join(CONF_DIR, "config.json")
 CHAT_DIR = os.path.expanduser("~/.local/share/desk-yeti/chat")
 PID_PATH = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "desk-yeti.pid")
+# the latest thing the yeti said, for desktop HUDs (Conky and the like) to show; never leaves this machine
+SAID_PATH = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "desk-yeti-said.json")
+
+
+def write_said(name, text, level=None):
+    try:
+        tmp = SAID_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"name": name, "text": text, "level": level or "", "time": int(time.time())}, f)
+        os.replace(tmp, SAID_PATH)
+    except OSError:
+        pass
 DEFAULTS = {
     "name": "Bruce",
     "roam": True,
@@ -1261,6 +1273,7 @@ class Yeti(Gtk.Window):
         if buttons:
             b.buttons(buttons)
         b.present_bubble("say", level=level, autohide=autohide)
+        write_said(title or self.name, text, level)
         if mood:
             self.set_override(mood, 1.5)
 

@@ -33,7 +33,8 @@
     "battery_warn": 15,
     "disk_pct": 90,
     "watch_homelab": true,
-    "realert_min": 30
+    "realert_min": 30,
+    "ignore_guests": []
   },
   "about": "",
   "idle_fps": 6

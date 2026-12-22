@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `monitor.ignore_guests`: Proxmox guests (name or id) Bruce shouldn't warn about when stopped, e.g. a test VM kept off; they're left out of the guest count too.
+
 - **Bruce hurries on a mode switch.** When the desktop mode changes, he runs to the cave at 4× speed and the cave door plays twice as fast, so the suit change takes a few seconds instead of a minute or two. If the switch comes as he's walking out, he turns straight back.
 - **Fix: the Settings window slowed Bruce to a crawl.** v0.4.0's Walk speed box treated the speed as a 0.3–3 multiplier, so saving Settings clamped the default 38 px/s to 3 px/s. Settings now shows a multiplier (1.0 = normal) and saves px/s. Configs already saved with a small value are read as multipliers, so nobody needs to fix theirs by hand.
 

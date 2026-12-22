@@ -186,6 +186,8 @@ class Monitor:
             else:
                 self._cond("homelab_down", False)
             if hl:
+                skip = {str(x) for x in c.get("ignore_guests", [])}    # guests that are meant to be off (e.g. a test VM)
+                hl = dict(hl, guests=[g for g in hl["guests"] if g["name"] not in skip and str(g["id"]) not in skip])
                 if hl["ts"] != self.last_homelab_ts:
                     self.last_homelab_ts = hl["ts"]
                     for sv in hl["svcs"]:
@@ -235,9 +237,11 @@ class Monitor:
         hl = s.get("homelab")
         if hl and hl["ok"]:
             up = sum(1 for v in hl["svcs"] if v["up"])
-            run = sum(1 for g in hl["guests"] if g["status"] == "running")
+            skip = {str(x) for x in self.c.get("ignore_guests", [])}
+            watched = [g for g in hl["guests"] if g["name"] not in skip and str(g["id"]) not in skip]
+            run = sum(1 for g in watched if g["status"] == "running")
             out.append(f"Homelab: pve {hl['node']['status'] if hl['node'] else '?'}, "
-                       f"{run}/{len(hl['guests'])} guests, {up}/{len(hl['svcs'])} services up")
+                       f"{run}/{len(watched)} guests, {up}/{len(hl['svcs'])} services up")
         elif hl:
             out.append("Homelab: unreachable")
         if hl and hl.get("tsmode"):

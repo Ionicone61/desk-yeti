@@ -76,6 +76,7 @@ DEFAULTS = {
         "interval": 5, "cpu_pct": 90, "cpu_samples": 6, "mem_pct": 90, "mem_crit_pct": 97,
         "temp_warn": 85, "temp_crit": 95, "battery_warn": 15, "battery_crit": 7,
         "disk_pct": 90, "disk_crit_pct": 97, "watch_homelab": True, "realert_min": 30,
+        "ignore_guests": [],
     },
 }
 

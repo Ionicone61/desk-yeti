@@ -166,6 +166,7 @@ Everything below can be set in the **Settings window** (right-click → *Setting
 - `roam`, `roam_left` / `roam_right` (the screen x range he walks in; default: the whole width), `cave_x`, `cave_after_min`, `walk_speed`
 - `fps`, `idle_fps`, `sleep_after_min`, `scale`
 - `monitor` thresholds: `cpu_pct`, `mem_pct`, `temp_warn`, `battery_warn`, `disk_pct`, `realert_min`, …
+- `monitor.ignore_guests`: Proxmox guests (name or id) that are meant to be off, so Bruce never warns that they stopped, e.g. `["test-vm"]`
 
 ## Troubleshooting
 
